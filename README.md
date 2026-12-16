@@ -31,7 +31,7 @@
 
 ### 使用预构建镜像（推荐）
 
-在空目录下载 Compose 文件即可，无需克隆源码。镜像 [ghcr.io/azure160/subweave:edge](https://github.com/Azure160/SubWeave/pkgs/container/subweave) 支持 Linux AMD64 和 ARM64。
+在空目录下载 Compose 文件即可，无需克隆源码或登录 GitHub。公开镜像 [ghcr.io/azure160/subweave:edge](https://github.com/Azure160/SubWeave/pkgs/container/subweave) 支持 Linux AMD64 和 ARM64。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Azure160/SubWeave/main/compose.ghcr.yaml -o compose.ghcr.yaml
