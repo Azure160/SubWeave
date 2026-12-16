@@ -31,7 +31,7 @@
 
 ### 使用预构建镜像（推荐）
 
-在空目录下载 Compose 文件即可，无需克隆源码或登录 GitHub。公开镜像 [ghcr.io/azure160/subweave:edge](https://github.com/Azure160/SubWeave/pkgs/container/subweave) 支持 Linux AMD64 和 ARM64。
+在空目录下载 Compose 文件即可，无需克隆源码或登录 GitHub。公开镜像 [ghcr.io/azure160/subweave:latest](https://github.com/Azure160/SubWeave/pkgs/container/subweave) 支持 Linux AMD64 和 ARM64。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Azure160/SubWeave/main/compose.ghcr.yaml -o compose.ghcr.yaml
@@ -46,7 +46,7 @@ docker compose -f compose.ghcr.yaml pull
 docker compose -f compose.ghcr.yaml up -d --wait
 ```
 
-`edge` 跟随主分支最近一次成功发布的镜像；`latest` 仅在推送 `v*` 版本标签时更新。生产环境建议在 `.env` 中用 `SUBWEAVE_IMAGE` 固定已验证的镜像摘要。已有 HTTPS 部署请保留原 Compose 文件组合，见[升级步骤](docs/single-host.md#备份与升级)。
+默认使用 `latest`（最新正式版）。想固定版本可在 `.env` 中设置 `SUBWEAVE_IMAGE=ghcr.io/azure160/subweave:v1.0.0`。如果之前使用 `edge`（主分支开发版），请先把原来的 `SUBWEAVE_IMAGE` 改为 `ghcr.io/azure160/subweave:latest`，再执行更新命令。已有 HTTPS 部署请保留原 Compose 文件组合，见[升级步骤](docs/single-host.md#备份与升级)。
 
 ### 从源码构建
 

@@ -39,7 +39,7 @@ docker compose exec subweave node control/dist/all-main.js backup-key
 docker compose -f compose.yaml -f compose.https.yaml up --build -d
 ```
 
-使用预构建镜像时，默认拉取 `ghcr.io/azure160/subweave:edge`。以下为已有 HTTPS 部署示例；如果原来指定了 `-p` 项目名或其他覆盖文件，请继续使用相同参数。不要运行 `docker compose down -v`，它会删除数据卷。
+使用预构建镜像时，默认拉取 `ghcr.io/azure160/subweave:latest`。以下为已有 HTTPS 部署示例；如果原来指定了 `-p` 项目名或其他覆盖文件，请继续使用相同参数。不要运行 `docker compose down -v`，它会删除数据卷。
 
 ```bash
 docker compose -f compose.ghcr.yaml -f compose.https.yaml pull subweave
