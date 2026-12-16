@@ -27,14 +27,39 @@
 
 ## 快速开始
 
-在可信主机上安装 Docker 和 Docker Compose，在源码根目录执行：
+在可信主机上安装 Docker 和 Docker Compose，任选一种方式启动。
+
+### 使用预构建镜像（推荐）
+
+在空目录下载 Compose 文件即可，无需克隆源码。镜像 [ghcr.io/azure160/subweave:edge](https://github.com/Azure160/SubWeave/pkgs/container/subweave) 支持 Linux AMD64 和 ARM64。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Azure160/SubWeave/main/compose.ghcr.yaml -o compose.ghcr.yaml
+docker compose -f compose.ghcr.yaml up -d --wait
+docker compose -f compose.ghcr.yaml exec subweave node control/dist/all-main.js credentials
+```
+
+按上述方式安装后，在同一目录更新：
+
+```bash
+docker compose -f compose.ghcr.yaml pull
+docker compose -f compose.ghcr.yaml up -d --wait
+```
+
+`edge` 跟随主分支最近一次成功发布的镜像；`latest` 仅在推送 `v*` 版本标签时更新。生产环境建议在 `.env` 中用 `SUBWEAVE_IMAGE` 固定已验证的镜像摘要。已有 HTTPS 部署请保留原 Compose 文件组合，见[升级步骤](docs/single-host.md#备份与升级)。
+
+### 从源码构建
+
+在源码根目录执行：
 
 ```bash
 docker compose up --build -d
 docker compose exec subweave node control/dist/all-main.js credentials
 ```
 
-打开[本机管理页](http://127.0.0.1:8787/admin/)，使用第二条命令显示的初始登录密钥登录。首次启动会自动创建配置和数据卷，无需外部数据库。公网部署、HTTPS 和管理与分享域名分离见[单机部署指南](docs/single-host.md)。
+### 登录
+
+打开[本机管理页](http://127.0.0.1:8787/admin/)，使用 `credentials` 命令显示的初始登录密钥登录。首次启动会自动创建配置和数据卷，无需外部数据库。公网部署、HTTPS 和管理与分享域名分离见[单机部署指南](docs/single-host.md)。
 
 ## 创建第一份订阅
 

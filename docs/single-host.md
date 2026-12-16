@@ -39,7 +39,16 @@ docker compose exec subweave node control/dist/all-main.js backup-key
 docker compose -f compose.yaml -f compose.https.yaml up --build -d
 ```
 
-使用预构建镜像时，把基础文件改为 `compose.ghcr.yaml`，在 `.env` 设置已验证的 `SUBWEAVE_IMAGE`，先拉取再启动，不加 `--build`。私有包需有读取权限的账号登录 GHCR，不能直接用 Git SSH 密钥。不要运行 `docker compose down -v`，它会删除数据卷。
+使用预构建镜像时，默认拉取 `ghcr.io/azure160/subweave:edge`。以下为已有 HTTPS 部署示例；如果原来指定了 `-p` 项目名或其他覆盖文件，请继续使用相同参数。不要运行 `docker compose down -v`，它会删除数据卷。
+
+```bash
+docker compose -f compose.ghcr.yaml -f compose.https.yaml pull subweave
+docker compose -f compose.ghcr.yaml -f compose.https.yaml up -d --wait
+```
+
+需要固定版本时，在 `.env` 中设置 `SUBWEAVE_IMAGE=ghcr.io/azure160/subweave@sha256:实际摘要`，摘要取自成功发布的 Actions 任务摘要。升级时先修改该值，回滚时恢复旧摘要。
+
+维护者可在 [Actions → CI](https://github.com/Azure160/SubWeave/actions/workflows/ci.yml) 选择 **Run workflow → main** 重新构建并发布。普通分支和 PR 只检查，不发布。推送到 main 时仅修改文档会跳过镜像发布；推送 `v*` 标签会发布对应版本并更新 `latest`。
 
 ## 恢复到新目录
 
