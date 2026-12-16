@@ -1,0 +1,40 @@
+# 仅用于内核配置校验，均为虚构节点，不连接真实服务。
+version: 1
+publicationId: protocol-matrix
+defaultProfile: default
+sources:
+  - id: fixture
+    name: 协议矩阵
+    priority: 100
+    type: inline
+    content: |
+      proxies:
+        - {name: AnyTLS, type: anytls, server: anytls.example.com, port: 443, password: demo, client-fingerprint: chrome, idle-session-check-interval: 30, idle-session-timeout: 30, min-idle-session: 0}
+        - {name: SS, type: ss, server: ss.example.com, port: 443, cipher: aes-256-gcm, password: demo}
+        - {name: SSR, type: ssr, server: ssr.example.com, port: 443, cipher: aes-256-cfb, password: demo, obfs: plain, protocol: origin}
+        - {name: VLESS, type: vless, server: vless.example.com, port: 443, uuid: 0f8fad5b-d9cb-469f-a165-70867728950e, tls: true, servername: vless.example.com, network: ws, ws-opts: {path: /ws}}
+        - {name: VMess, type: vmess, server: vmess.example.com, port: 443, uuid: 0f8fad5b-d9cb-469f-a165-70867728950e, alterId: 0, cipher: auto, tls: true}
+        - {name: Trojan, type: trojan, server: trojan.example.com, port: 443, password: demo, sni: trojan.example.com}
+        - {name: HY, type: hysteria, server: hy.example.com, port: 443, auth-str: demo, up: 100, down: 100}
+        - {name: HY2, type: hysteria2, server: hy2.example.com, port: 443, password: demo}
+        - {name: TUIC, type: tuic, server: tuic.example.com, port: 443, uuid: 0f8fad5b-d9cb-469f-a165-70867728950e, password: demo, congestion-controller: bbr}
+        - {name: WG, type: wireguard, server: wg.example.com, port: 51820, ip: 10.0.0.2, private-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=, public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+        - {name: HTTP, type: http, server: http.example.com, port: 8080, username: demo, password: demo}
+        - {name: SOCKS, type: socks5, server: socks.example.com, port: 1080, username: demo, password: demo}
+profiles:
+  - id: default
+    name: 内核校验
+    sourceIds: { operation: replace, values: [fixture] }
+    assignmentRuleIds: { operation: replace, values: [all] }
+    policyGroupIds: { operation: replace, values: [main] }
+    trafficRuleIds: { operation: replace, values: [final] }
+assignmentRules:
+  - id: all
+    priority: 0
+    matcher: { type: source, sourceIds: [fixture] }
+    actions: [{ type: add-to-group, groupId: main }]
+    terminal: true
+policyGroups:
+  - { id: main, name: 节点选择, type: select, emptyFallback: DIRECT }
+trafficRules:
+  - { id: final, matcher: MATCH, targetGroupId: main }

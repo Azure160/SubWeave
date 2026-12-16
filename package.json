@@ -1,0 +1,40 @@
+{
+  "name": "subweave",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A self-hosted, plugin-driven proxy subscription composer and publisher.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.19.0",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@subweave/serverless": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "clean": "tsc -b --clean",
+    "docker:up": "docker compose up --build -d",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "24.10.1",
+    "eslint": "9.39.1",
+    "globals": "17.14.0",
+    "playwright": "1.62.1",
+    "prettier": "3.7.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.1",
+    "vitest": "4.0.15"
+  }
+}

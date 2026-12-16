@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm build",
+  "functions": {
+    "api/subscription.ts": {
+      "maxDuration": 10
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/s/:publication/:token/:format",
+      "destination": "/api/subscription?publication=:publication&token=:token&target=:format"
+    },
+    {
+      "source": "/s/:publication/:token",
+      "destination": "/api/subscription?publication=:publication&token=:token"
+    },
+    {
+      "source": "/healthz",
+      "destination": "/api/subscription?health=1"
+    }
+  ]
+}

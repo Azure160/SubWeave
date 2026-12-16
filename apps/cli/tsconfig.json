@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../../packages/distribution-bundle" },
+    { "path": "../../packages/domain" },
+    { "path": "../../packages/input" },
+    { "path": "../../packages/application" },
+    { "path": "../../packages/project" },
+    { "path": "../../packages/target-mihomo" },
+    { "path": "../../packages/release" },
+    { "path": "../../packages/rules" },
+    { "path": "../../packages/source" },
+    { "path": "../../packages/storage-local" },
+    { "path": "../../packages/target" }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@subweave/application",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@subweave/compiler": "workspace:*",
+    "@subweave/domain": "workspace:*",
+    "@subweave/target-mihomo": "workspace:*",
+    "@subweave/target": "workspace:*",
+    "@subweave/target-uri": "workspace:*"
+  }
+}

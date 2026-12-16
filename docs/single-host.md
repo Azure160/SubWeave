@@ -1,0 +1,55 @@
+# 部署与恢复
+
+## 公网部署
+
+准备一台可信 Linux 主机，安装 Docker Engine、Compose 插件和 Bash。将域名指向主机，开放 TCP 80、443。保持应用端口绑定在回环地址。以下命令在源码根目录执行，安装脚本只用于新实例。
+
+推荐分开管理和分享域名：
+
+```bash
+bash scripts/install.sh share.example.com --admin-domain admin.example.com --from-source
+docker compose exec subweave node control/dist/all-main.js credentials
+```
+
+访问 `https://admin.example.com/admin/`。分享域名仅提供 `/s/*` 和健康检查。只用一个域名时省略 `--admin-domain admin.example.com`。Caddy 自动申请证书。源码构建不需要 GHCR 权限。
+
+已有实例改为双域名时，保留原 `.env` 的其他配置，只调整以下值，然后按原 Compose 参数重建。尽量保留原分享域名，否则客户端需要换域名。
+
+```dotenv
+SUBWEAVE_DOMAIN=share.example.com
+SUBWEAVE_ADMIN_DOMAIN=admin.example.com
+SUBWEAVE_ALLOWED_ORIGINS=https://admin.example.com
+SUBWEAVE_SUBSCRIPTION_ORIGIN=https://share.example.com
+SUBWEAVE_CADDYFILE=./deploy/Caddyfile.split
+```
+
+管理入口建议再限制访问来源。反代不要缓存管理响应、记录完整订阅路径或 Authorization，也不要改写 ETag。默认每小时刷新、每天备份；在 `.env` 用 `SUBWEAVE_REFRESH_INTERVAL_SECONDS`、`SUBWEAVE_BACKUP_INTERVAL_SECONDS` 调整，0 表示关闭对应任务。
+
+## 备份与升级
+
+在“设置 → 运行与备份”创建并下载完整加密备份。单独保管恢复密钥，并另存 `.env`、部署参数和当前版本：
+
+```bash
+docker compose exec subweave node control/dist/all-main.js backup-key
+```
+
+切换到目标源码版本，沿用原 Compose 项目名、文件组合和数据卷。源码双域名部署示例：
+
+```bash
+docker compose -f compose.yaml -f compose.https.yaml up --build -d
+```
+
+使用预构建镜像时，把基础文件改为 `compose.ghcr.yaml`，在 `.env` 设置已验证的 `SUBWEAVE_IMAGE`，先拉取再启动，不加 `--build`。私有包需有读取权限的账号登录 GHCR，不能直接用 Git SSH 密钥。不要运行 `docker compose down -v`，它会删除数据卷。
+
+## 恢复到新目录
+
+用备份对应版本的源码和 Node.js 24、pnpm 11，在隔离环境执行。下列目标目录必须不存在：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+node apps/cli/dist/main.js backup restore archive.swbk --config-dir ./recovered-config --data-dir ./recovered-data --key-file ./backup.key
+node apps/control/dist/all-main.js --config-dir ./recovered-config --data-dir ./recovered-data --host 127.0.0.1 --port 8787
+```
+
+Docker 部署可将恢复的两个目录分别挂载至 `/config` 和 `/data`，确保容器用户 10001 有读写权限。核对登录、授权状态和原分享链接，再切换流量。恢复旧备份可能恢复已撤销的密钥；不兼容时不要直接用旧程序覆盖新数据。

@@ -1,0 +1,742 @@
+export const CONSOLE_CSS = `.node-create>summary,.node-import>summary{display:none}.node-create[open],.node-import[open]{padding:18px;margin:16px 0;border:1px solid #dce3ee;border-radius:10px;background:#f8faff}.filter-bar{display:grid;grid-template-columns:minmax(140px,1fr) minmax(200px,2fr) auto;align-items:end;gap:12px;margin:20px 0}.filter-bar label{display:grid;gap:6px}.filter-bar input,.filter-bar select{width:100%}.node-row h3{margin:8px 0}.node-row .mini-actions{margin:10px 0}.mini-actions a{font-size:13px;text-decoration:none;color:#365ad7}.node-row .badge{margin-top:6px}.version-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.version-card{margin:0}.version-card button{padding:6px 9px;font-size:13px}.inline-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:10px;margin:18px 0}.inline-form label{margin:0}.inline-form button{margin:0}.setup-card{border-style:dashed}.setup-card h2{font-size:15px}.node-row,.material-card{overflow-wrap:anywhere}@media(max-width:700px){.filter-bar,.inline-form{grid-template-columns:1fr}.filter-bar button{width:100%}.version-list{grid-template-columns:1fr}}`;
+
+export const DUPLICATE_NODE_CSS = `.node-row.node-duplicate{background:#fffaf0;border-color:#e6d4ab}.node-row .duplicate-badge{background:#fff0cc;color:#684500;border:1px solid #dfc27e;font-weight:600}`;
+
+export const NODES_JS = String.raw`
+export function createNodePage(ui) {
+  const {
+    q,
+    el,
+    input,
+    area,
+    select,
+    check,
+    article,
+    note,
+    button,
+    submit,
+    command,
+    pendingForms,
+    discardFormsWithin,
+    doc,
+    catalog,
+    resolve,
+    groupOptions,
+    inspectNode,
+    ctx,
+  } = ui;
+  let currentNodeSource = '',
+    nodeSearch = '',
+    nodeLimit = 40;
+  const picked = new Map();
+  let refreshVisible;
+
+  async function addPersonal(options) {
+    const result = await command('add-personal-nodes', options);
+    if (result) {
+      currentNodeSource = '';
+      nodeSearch = '';
+      nodeLimit = 40;
+      nodesPage();
+    }
+    return result;
+  }
+  const protocols = {
+    ss: ['cipher', 'password'],
+    ssr: ['cipher', 'password', 'protocol', 'obfs'],
+    vless: ['uuid', 'tls', 'servername', 'network', 'client-fingerprint'],
+    vmess: ['uuid', 'cipher', 'alterId', 'tls', 'servername', 'network'],
+    trojan: ['password', 'sni', 'skip-cert-verify', 'network'],
+    hysteria: ['auth-str'],
+    hysteria2: ['password', 'sni', 'skip-cert-verify'],
+    tuic: ['uuid', 'password'],
+    anytls: ['password'],
+    wireguard: ['private-key', 'public-key', 'ip'],
+    http: ['username', 'password'],
+    socks5: ['username', 'password'],
+  };
+  function nodeEditor(host, source, proxy, node) {
+    const form = el('form'),
+      name = input('节点名称', proxy?.name ?? ''),
+      type = select(
+        '协议',
+        Object.keys(protocols).map((id) => [id, id]),
+        proxy?.type ?? 'ss',
+      ),
+      server = input('服务器', proxy?.server ?? ''),
+      port = input('端口', proxy?.port ?? 443, 'number'),
+      fields = el('div');
+    for (const f of [name, server, port]) f.control.required = true;
+    port.control.min = '1';
+    port.control.max = '65535';
+    const settings = el('details');
+    settings.append(
+      el('summary', '其他协议选项（JSON，可保留原有 TLS、传输等设置）'),
+    );
+    const values = Object.fromEntries(
+      Object.entries(proxy ?? {}).filter(
+        ([key]) => !['name', 'type', 'server', 'port'].includes(key),
+      ),
+    );
+    const advanced = area('其他连接选项', '{}', 7);
+    settings.append(advanced.wrap);
+    let controls = [];
+    const draw = (config) => {
+      fields.replaceChildren();
+      controls = (protocols[type.control.value] ?? []).map((key) => {
+        const choices =
+          key === 'cipher'
+            ? type.control.value === 'ss'
+              ? [
+                  'aes-128-gcm',
+                  'aes-256-gcm',
+                  'chacha20-ietf-poly1305',
+                  '2022-blake3-aes-128-gcm',
+                  '2022-blake3-aes-256-gcm',
+                  '2022-blake3-chacha20-poly1305',
+                ]
+              : type.control.value === 'ssr'
+                ? ['aes-128-cfb', 'aes-256-cfb', 'chacha20-ietf', 'none']
+                : ['auto', 'none', 'aes-128-gcm', 'chacha20-poly1305']
+            : key === 'network'
+              ? ['tcp', 'ws', 'grpc']
+              : undefined;
+        const f = ['tls', 'skip-cert-verify'].includes(key)
+          ? check(
+              key,
+              config[key] === true ||
+                (key === 'tls' && config[key] === undefined && !proxy),
+            )
+          : choices
+            ? select(
+                key,
+                [
+                  ...new Set([
+                    ...(config[key] ? [config[key]] : []),
+                    ...choices,
+                  ]),
+                ].map((value) => [value, value]),
+                config[key],
+              )
+            : input(
+                key,
+                config[key] ?? '',
+                ['password', 'uuid', 'auth-str', 'private-key'].includes(key)
+                  ? 'password'
+                  : key === 'alterId'
+                    ? 'number'
+                    : 'text',
+              );
+        fields.append(f.wrap);
+        if (
+          [
+            'password',
+            'uuid',
+            'auth-str',
+            'private-key',
+            'public-key',
+            'ip',
+            'protocol',
+            'obfs',
+            'cipher',
+          ].includes(key) &&
+          !['http', 'socks5'].includes(type.control.value)
+        )
+          f.control.required = true;
+        return [key, f.control];
+      });
+      const shown = new Set(controls.map(([key]) => key));
+      advanced.control.value = JSON.stringify(
+        Object.fromEntries(
+          Object.entries(config).filter(([key]) => !shown.has(key)),
+        ),
+        null,
+        2,
+      );
+    };
+    draw(values);
+    type.control.onchange = () => {
+      if (
+        proxy?.type &&
+        type.control.value !== proxy.type &&
+        !confirm('切换协议会重置协议专用字段。是否继续？')
+      ) {
+        type.control.value = proxy.type;
+        return;
+      }
+      draw(type.control.value === proxy?.type ? values : {});
+    };
+    form.append(name.wrap, type.wrap, server.wrap, port.wrap, fields, settings);
+    const toCopy = !!node && source?.type !== 'inline';
+    const attach = check('保存后加入当前版本', true);
+    if ((!node || toCopy) && !ctx.composition) form.append(attach.wrap);
+    const group = select('加入策略组（可选）', [
+      ['', '不加入策略组（节点仍可输出）'],
+      ...groupOptions(),
+    ]);
+    if (!node || toCopy) {
+      if (groupOptions().length) group.control.value = groupOptions()[0][0];
+      attach.control.onchange = () =>
+        (group.wrap.hidden = !attach.control.checked);
+      form.append(group.wrap);
+    }
+    submit(
+      form,
+      toCopy ? '复制到我的节点' : node ? '应用节点修改' : '保存节点',
+      () => {
+        let extra;
+        try {
+          extra = JSON.parse(advanced.control.value || '{}');
+        } catch {
+          throw new Error('其他连接选项不是有效 JSON');
+        }
+        if (!extra || typeof extra !== 'object' || Array.isArray(extra))
+          throw new Error('其他连接选项必须是 JSON 对象');
+        const data = {
+          ...extra,
+          name: name.control.value.trim(),
+          type: type.control.value,
+          server: server.control.value.trim(),
+          port: Number(port.control.value),
+        };
+        for (const [key, control] of controls)
+          if (control.type === 'checkbox') data[key] = control.checked;
+          else if (control.value !== '')
+            data[key] =
+              control.type === 'number' ? Number(control.value) : control.value;
+        const save =
+          node && !toCopy
+            ? (options) => command('save-node', options)
+            : addPersonal;
+        return save({
+          ...(node && !toCopy
+            ? { sourceId: source.id, nodeId: node.id }
+            : { attach: attach.control.checked }),
+          ...(!node || toCopy
+            ? { groupId: attach.control.checked ? group.control.value : '' }
+            : {}),
+          proxy: data,
+        });
+      },
+    );
+    host.append(form);
+  }
+  function nodesPage() {
+    picked.clear();
+    const host = q('#nodes-view');
+    discardFormsWithin(host);
+    host.replaceChildren();
+    const a = article(
+      host,
+      '节点管理',
+      ctx.composition
+        ? '这里管理通用配置的节点。输出订阅各自选择范围，添加节点不会直接更新在线链接。'
+        : '统一管理所有节点。来源用于追溯；是否输出由当前订阅版本决定。外部节点只读，可复制到我的节点。',
+    );
+    const create = el('details');
+    create.className = 'node-create';
+    create.append(el('summary', '手动新增节点'));
+    nodeEditor(create);
+    const add = button('新增节点', () => {
+      create.open = true;
+      setTimeout(() => create.querySelector('input').focus(), 0);
+    });
+    add.className = '';
+    a.append(add, create);
+    const quick = el('details');
+    quick.className = 'node-import';
+    quick.append(el('summary', '粘贴链接 / 批量添加节点'));
+    const importForm = el('form'),
+      raw = area('节点分享链接或 proxies YAML', '', 5),
+      attach = check('导入后加入当前版本', true),
+      target = select('导入节点加入的策略组', [
+        ['', '不加入策略组'],
+        ...groupOptions(),
+      ]);
+    if (groupOptions().length) target.control.value = groupOptions()[0][0];
+    attach.control.onchange = () =>
+      (target.wrap.hidden = !attach.control.checked);
+    importForm.append(raw.wrap);
+    if (!ctx.composition) importForm.append(attach.wrap);
+    importForm.append(target.wrap);
+    note(
+      importForm,
+      '支持 SS、SSR、VMess、VLESS、Trojan、HY/HY2 等链接。自动存入我的节点，重复连接跳过；不导入规则或设置。',
+    );
+    submit(importForm, '导入到我的节点', () =>
+      addPersonal({
+        nodes: raw.control.value,
+        attach: attach.control.checked,
+        groupId: attach.control.checked ? target.control.value : '',
+      }),
+    );
+    quick.append(importForm);
+    a.append(quick);
+    const paste = button('粘贴链接 / 批量导入', () => {
+      quick.open = true;
+      setTimeout(() => quick.querySelector('textarea').focus(), 0);
+    });
+    const creationBar = el('div', undefined, 'mini-actions');
+    creationBar.append(add, paste);
+    a.insertBefore(creationBar, create);
+    if (
+      currentNodeSource &&
+      !doc().sources.some((s) => s.id === currentNodeSource)
+    )
+      currentNodeSource = '';
+    const selectSource = select(
+      '节点来源',
+      [['', '全部来源'], ...doc().sources.map((s) => [s.id, s.name])],
+      currentNodeSource,
+    );
+    const search = input('搜索节点名称、协议或地址', nodeSearch),
+      list = el('div');
+    const canDiscard = () =>
+      ![...pendingForms].some((form) => list.contains(form)) ||
+      confirm('放弃未应用的节点表单修改？');
+    selectSource.control.onchange = () => {
+      if (!canDiscard()) {
+        selectSource.control.value = currentNodeSource;
+        return;
+      }
+      currentNodeSource = selectSource.control.value;
+      nodeLimit = 40;
+      draw();
+    };
+    const filters = el('div', undefined, 'filter-bar');
+    filters.append(
+      selectSource.wrap,
+      search.wrap,
+      button('刷新节点列表', async () => {
+        if (!canDiscard()) return;
+        const selected = doc().sources.filter(
+            (s) => !currentNodeSource || s.id === currentNodeSource,
+          ),
+          failed = [];
+        for (const source of selected) {
+          try {
+            const data = await inspectNode('inspect-node-source', source.id);
+            ctx.setCatalog(source.id, data.nodes);
+          } catch {
+            failed.push(source.name);
+          }
+        }
+        await ctx.refreshNodeStatuses?.();
+        draw();
+        ctx.notify(
+          failed.length
+            ? '部分来源读取失败，保留已有列表：' + failed.join('、')
+            : '节点列表已刷新，草稿与在线订阅均不变。',
+        );
+      }),
+    );
+    const batch = el('details');
+    batch.append(el('summary', '批量管理节点'));
+    const batchForm = el('form'),
+      operation = select('批量操作', [
+        ['disable', '停用所选节点'],
+        ['enable', '恢复所选节点'],
+        ['prefix', '给显示名称添加前缀'],
+        ['tags', '替换标签'],
+        ['delete', '删除所选本地节点'],
+      ]),
+      value = input('前缀 / 标签（标签以逗号分隔）'),
+      count = el('p', '已选择 0 个节点', 'hint');
+    let matched = [];
+    batchForm.append(operation.wrap, value.wrap, count);
+    batchForm.append(
+      button('选中当前筛选结果', () => {
+        if (!canDiscard()) return;
+        for (const item of matched)
+          picked.set(item.source.id + ':' + item.node.id, item);
+        draw();
+      }),
+      button('清空选择', () => {
+        picked.clear();
+        draw();
+      }),
+    );
+    submit(batchForm, '执行批量操作', async () => {
+      if (!picked.size) throw new Error('请先勾选节点，或选中当前筛选结果。');
+      if (
+        operation.control.value === 'delete' &&
+        !confirm(
+          '删除所选本地节点并解除编辑引用？远程节点请使用停用，在线订阅不会立即变化。',
+        )
+      )
+        return;
+      await command('batch-nodes', {
+        operation: operation.control.value,
+        value: value.control.value,
+        tags: value.control.value
+          .split(/[,，\n]/u)
+          .map((item) => item.trim())
+          .filter(Boolean),
+        nodes: [...picked.values()].map(({ source, node }) => ({
+          sourceId: source.id,
+          nodeId: node.id,
+          name: source.nodeNames?.[node.id] ?? node.name,
+        })),
+      });
+    });
+    batch.append(batchForm);
+    if (ctx.composition) a.append(filters, batch, list);
+    else a.append(filters, list);
+    function draw(incremental = false) {
+      const target = incremental ? el('div') : list;
+      if (!incremental) {
+        discardFormsWithin(list);
+        list.replaceChildren();
+      }
+      const selectedSources = doc().sources.filter(
+          (s) => !currentNodeSource || s.id === currentNodeSource,
+        ),
+        missing = selectedSources.filter((s) => !catalog()[s.id]);
+      if (missing.length)
+        note(
+          target,
+          '尚未读取：' +
+            missing.map((s) => s.name).join('、') +
+            '。可点击刷新节点列表；不要求先将来源加入版本。',
+        );
+      const key = nodeSearch.trim().toLowerCase();
+      const conflicts = new Map(
+        (ctx.getNodeConflicts?.() ?? []).map((item) => [item.nodeId, item]),
+      );
+      const found = selectedSources
+        .flatMap((source) =>
+          (catalog()[source.id] ?? []).map((node) => ({ source, node })),
+        )
+        .filter(({ source, node }) =>
+          [
+            node.name,
+            source.nodeNames?.[node.id],
+            source.name,
+            ...(source.nodeTags?.[node.id] ?? []),
+            node.protocol,
+            node.server,
+            node.port,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(key),
+        );
+      const ignoredCount = found.filter(({ node }) =>
+        conflicts.has(node.id),
+      ).length;
+      if (ignoredCount)
+        note(
+          target,
+          '通用配置已忽略 ' +
+            ignoredCount +
+            ' 个重复节点，已标记但未从列表删除。它们不会与保留项一起启用；各输出订阅按自己的节点范围重新计算。',
+        );
+      matched = found;
+      count.textContent = '已选择 ' + picked.size + ' 个节点';
+      note(
+        target,
+        '显示 ' +
+          Math.min(found.length, nodeLimit) +
+          ' / ' +
+          found.length +
+          ' 个节点。',
+      );
+      if (!found.length)
+        note(
+          target,
+          nodeSearch
+            ? '没有匹配的节点，可清空搜索条件。'
+            : '暂无节点。可直接新增、粘贴链接，或到来源管理添加订阅；无需创建本地集合。',
+        );
+      for (const { node, source } of found.slice(0, nodeLimit)) {
+        const row = el('div', undefined, 'node-row'),
+          actions = el('div', undefined, 'mini-actions');
+        row.dataset.sourceId = source.id;
+        row.dataset.nodeId = node.id;
+        if (ctx.composition) {
+          const c = check(
+            '选择节点：' + (source.nodeNames?.[node.id] ?? node.name),
+            picked.has(source.id + ':' + node.id),
+          );
+          c.control.onchange = () => {
+            if (c.control.checked)
+              picked.set(source.id + ':' + node.id, { source, node });
+            else picked.delete(source.id + ':' + node.id);
+            count.textContent = '已选择 ' + picked.size + ' 个节点';
+          };
+          row.append(c.wrap);
+        }
+        const r = resolve(),
+          selection = r.nodeSelection;
+        const disabled = source.disabledNodeIds?.includes(node.id);
+        const conflict = conflicts.get(node.id);
+        if (conflict) {
+          row.classList.add('node-duplicate');
+          row.dataset.duplicate = 'true';
+          row.append(el('span', '重复 · 已忽略', 'badge duplicate-badge'));
+        }
+        const included =
+          !disabled &&
+          !conflict &&
+          r.sourceIds.includes(source.id) &&
+          (!selection?.sourceIds || selection.sourceIds.includes(source.id)) &&
+          (!selection?.nodeIds || selection.nodeIds.includes(node.id)) &&
+          !selection?.excludeNodeIds?.includes(node.id);
+        row.append(
+          el(
+            'span',
+            source.name +
+              (source.metered ? ' · 收费来源' : '') +
+              (source.type === 'inline' ? ' · 可编辑' : ' · 只读'),
+            'badge',
+          ),
+          el(
+            'span',
+            ctx.composition
+              ? '通用节点 · ' +
+                  (disabled
+                    ? '已停用'
+                    : conflict
+                      ? '因冲突已忽略'
+                      : '可供订阅选择')
+              : included
+                ? '当前版本已选中（草稿）'
+                : '当前版本未选中',
+            'badge' + (included ? ' custom' : ''),
+          ),
+        );
+        const label =
+          source.nodeNames?.[node.id] ?? (source.namePrefix ?? '') + node.name;
+        if (conflict)
+          row.append(
+            el(
+              'p',
+              '通用配置因冲突已忽略；保留：' +
+                conflict.winnerNames.join('、') +
+                '。输出订阅只选择本节点时仍可使用。',
+              'hint',
+            ),
+          );
+        row.append(
+          el('h3', label),
+          el(
+            'p',
+            [
+              node.protocol,
+              node.server && node.server + ':' + node.port,
+              disabled
+                ? '已停用（所有版本）'
+                : conflict
+                  ? '因冲突未启用'
+                  : '已启用',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ),
+        );
+        for (const tag of (source.nodeTags?.[node.id] ?? []).slice(0, 12))
+          row.append(el('span', tag, 'badge'));
+        const groupRefs = [
+          ...doc().policyGroups,
+          ...doc().profiles.flatMap((p) => p.policyGroupOverrides ?? []),
+        ].filter((group) => group.nodeIds?.includes(node.id));
+        const versionRefs = doc().profiles.filter((item) =>
+          resolve(item.id).nodeSelection?.nodeIds?.includes(node.id),
+        );
+        if (groupRefs.length || versionRefs.length)
+          row.append(
+            el(
+              'p',
+              '显式引用：' +
+                [
+                  ...new Set([
+                    ...groupRefs.map((g) => g.name),
+                    ...versionRefs.map((p) => p.name),
+                  ]),
+                ].join('、'),
+              'hint',
+            ),
+          );
+        const edit = el('div');
+        const overrides = el('details');
+        overrides.append(el('summary', '名称与策略覆盖'));
+        let shown = false;
+        overrides.ontoggle = () => {
+          if (!overrides.open || shown) return;
+          shown = true;
+          const naming = el('form'),
+            name = input(
+              '自定义名称（留空恢复来源默认名）',
+              source.nodeNames?.[node.id] ?? '',
+            );
+          naming.append(name.wrap);
+          const tags = input(
+            '标签（逗号分隔）',
+            (source.nodeTags?.[node.id] ?? []).join(', '),
+          );
+          if (ctx.composition) naming.append(tags.wrap);
+          submit(naming, '保存节点别名', () =>
+            command(ctx.composition ? 'save-node-metadata' : 'save-naming', {
+              sourceId: source.id,
+              nodeId: node.id,
+              name: name.control.value,
+              ...(ctx.composition
+                ? {
+                    tags: tags.control.value
+                      .split(/[,，\n]/u)
+                      .map((item) => item.trim())
+                      .filter(Boolean),
+                  }
+                : {}),
+            }),
+          );
+          overrides.append(naming);
+          const r = resolve();
+          if (r.sourceIds.includes(source.id)) {
+            const existing = doc()
+              .assignmentRules.filter(
+                (rule) =>
+                  r.assignmentRuleIds.includes(rule.id) &&
+                  rule.matcher.type === 'all' &&
+                  rule.matcher.expressions.some(
+                    (m) => m.type === 'node-id' && m.ids.includes(node.id),
+                  ),
+              )
+              .sort((a, b) => b.priority - a.priority)[0];
+            const group = select(
+              ctx.composition ? '此节点优先加入策略组' : '仅本版：节点优先分配',
+              [['', '恢复来源默认分配'], ...groupOptions()],
+              existing?.actions.find((a) => a.type === 'add-to-group')
+                ?.groupId ?? '',
+            );
+            const f = el('form');
+            f.append(group.wrap);
+            submit(
+              f,
+              ctx.composition ? '保存节点策略' : '保存本版节点策略',
+              () =>
+                command('node-policy', {
+                  sourceId: source.id,
+                  nodeId: node.id,
+                  groupId: group.control.value,
+                }),
+            );
+            overrides.append(f);
+          }
+        };
+        actions.append(
+          button(
+            source.type === 'inline' ? '查看 / 编辑' : '查看 / 复制为本地',
+            async () => {
+              if (edit.children.length) return;
+              const detail = await inspectNode(
+                'inspect-node',
+                source.id,
+                node.id,
+              );
+              nodeEditor(edit, source, JSON.parse(detail.nodeDetails), node);
+            },
+          ),
+          button(disabled ? '恢复节点' : '停用节点', () => {
+            if (
+              !disabled &&
+              !confirm(
+                '停用此节点会影响所有版本的下次发布，当前线上订阅不变。继续？',
+              )
+            )
+              return;
+            return command('toggle-node', {
+              sourceId: source.id,
+              nodeId: node.id,
+              enabled: !!disabled,
+            });
+          }),
+        );
+        if (source.type === 'inline')
+          actions.append(
+            button('删除节点', () => {
+              if (
+                !confirm(
+                  '删除「' +
+                    label +
+                    '」并移除它在白名单和策略组中的显式引用？已发布订阅不会立即改变。',
+                )
+              )
+                return;
+              return command('delete-node', {
+                sourceId: source.id,
+                nodeId: node.id,
+                detach: true,
+              });
+            }),
+          );
+        const configure = el(
+          'a',
+          ctx.composition ? '查看输出订阅' : '调整当前版本输出范围',
+        );
+        configure.href = ctx.composition ? '#subscriptions' : '#versions';
+        actions.append(configure);
+        row.append(actions, overrides, edit);
+        row.dataset.liveKey = source.id + ':' + node.id;
+        row._liveVersion = JSON.stringify([
+          row.textContent,
+          node.revision,
+          picked.has(source.id + ':' + node.id),
+          doc().policyGroups.map((group) => [group.id, group.name]),
+          doc().assignmentRules,
+        ]);
+        target.append(row);
+      }
+      if (found.length > nodeLimit)
+        target.append(
+          button('再显示 40 个', () => {
+            if (!canDiscard()) return;
+            nodeLimit += 40;
+            draw();
+          }),
+        );
+      if (incremental) ctx.reconcileRows(list, [...target.children]);
+    }
+    refreshVisible = () => {
+      if (
+        currentNodeSource &&
+        !doc().sources.some((source) => source.id === currentNodeSource)
+      )
+        currentNodeSource = '';
+      selectSource.control.replaceChildren(
+        ...[
+          ['', '全部来源'],
+          ...doc().sources.map((source) => [source.id, source.name]),
+        ].map(([id, name]) => {
+          const option = el('option', name);
+          option.value = id;
+          return option;
+        }),
+      );
+      selectSource.control.value = currentNodeSource;
+      draw(true);
+    };
+    search.control.onchange = () => {
+      if (!canDiscard()) {
+        search.control.value = nodeSearch;
+        return;
+      }
+      nodeSearch = search.control.value;
+      nodeLimit = 40;
+      draw();
+    };
+    draw();
+  }
+
+  return {
+    render: nodesPage,
+    refresh: () => refreshVisible?.(),
+    showSource(id) {
+      currentNodeSource = id;
+      nodeSearch = '';
+      nodeLimit = 40;
+    },
+  };
+}
+`;

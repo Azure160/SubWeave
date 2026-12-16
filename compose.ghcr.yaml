@@ -1,0 +1,43 @@
+name: subweave
+
+services:
+  subweave:
+    image: '${SUBWEAVE_IMAGE:-ghcr.io/azure160/subweave:edge}'
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    environment:
+      SUBWEAVE_ADMIN_TOKEN: '${SUBWEAVE_ADMIN_TOKEN:-}'
+      SUBWEAVE_TOKEN_PEPPER: '${SUBWEAVE_TOKEN_PEPPER:-}'
+      SUBWEAVE_ALLOWED_ORIGINS: '${SUBWEAVE_ALLOWED_ORIGINS:-}'
+      SUBWEAVE_SUBSCRIPTION_ORIGIN: '${SUBWEAVE_SUBSCRIPTION_ORIGIN:-}'
+      SUBWEAVE_REFRESH_INTERVAL_SECONDS: '${SUBWEAVE_REFRESH_INTERVAL_SECONDS:-3600}'
+      SUBWEAVE_BACKUP_INTERVAL_SECONDS: '${SUBWEAVE_BACKUP_INTERVAL_SECONDS:-86400}'
+    ports:
+      - '${SUBWEAVE_BIND:-127.0.0.1}:${SUBWEAVE_PORT:-8787}:8787'
+    volumes:
+      - subweave-config:/config
+      - subweave-data:/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8787/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  subweave-config:
+  subweave-data:

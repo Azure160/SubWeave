@@ -1,0 +1,21 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/domain" },
+    { "path": "./packages/input" },
+    { "path": "./packages/compiler" },
+    { "path": "./packages/target-mihomo" },
+    { "path": "./packages/target-uri" },
+    { "path": "./packages/target" },
+    { "path": "./packages/release" },
+    { "path": "./packages/distribution-bundle" },
+    { "path": "./packages/storage-local" },
+    { "path": "./packages/application" },
+    { "path": "./packages/project" },
+    { "path": "./packages/source" },
+    { "path": "./packages/rules" },
+    { "path": "./apps/cli" },
+    { "path": "./apps/control" },
+    { "path": "./apps/serverless" }
+  ]
+}

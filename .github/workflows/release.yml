@@ -1,0 +1,95 @@
+name: Container image
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: image-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Detect image changes
+        id: changes
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main && -n "$BEFORE" && "$BEFORE" != 0000000000000000000000000000000000000000 ]] && git diff --quiet "$BEFORE" "$AFTER" -- . ':(exclude,glob)**/*.md' ':(exclude)docs/**'; then
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up QEMU
+        if: steps.changes.outputs.build == 'true'
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - name: Set up Buildx
+        if: steps.changes.outputs.build == 'true'
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Sign in to GHCR
+        if: steps.changes.outputs.build == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish immutable image
+        id: image
+        if: steps.changes.outputs.build == 'true'
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/azure160/subweave:${{ github.ref_name }}
+            ghcr.io/azure160/subweave:sha-${{ github.sha }}
+            ${{ github.ref == 'refs/heads/main' && 'ghcr.io/azure160/subweave:edge' || '' }}
+            ${{ startsWith(github.ref, 'refs/tags/v') && 'ghcr.io/azure160/subweave:latest' || '' }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify published private image by digest
+        if: steps.changes.outputs.build == 'true'
+        shell: bash
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          image="ghcr.io/azure160/subweave@$IMAGE_DIGEST"
+          # Use the existing authenticated registry session. Anonymous pull is
+          # intentionally unavailable; do not make the package public to test it.
+          docker buildx imagetools inspect "$image" --raw | node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const index = JSON.parse(readFileSync(0, "utf8"));
+            if (index.schemaVersion !== 2 || !Array.isArray(index.manifests))
+              throw new Error("Published image is not a multi-platform index");
+            const platforms = new Set(index.manifests.filter(item => item.platform?.os === "linux").map(item => item.platform.architecture));
+            if (!platforms.has("amd64") || !platforms.has("arm64"))
+              throw new Error("Published image is missing linux/amd64 or linux/arm64");
+            console.log("Verified remote index: linux/amd64 and linux/arm64");
+          '
+          docker pull --platform linux/amd64 "$image"
+          docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777 \
+            --platform linux/amd64 "$image" cli/dist/main.js --help
+          printf '### Verified private image\n\nSource: `%s`\n\nImage: `%s`\n\nPlatforms: linux/amd64, linux/arm64. Authenticated pull and isolated CLI startup passed.\n' \
+            "$GITHUB_SHA" "$image" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../domain" },
+    { "path": "../input" },
+    { "path": "../rules" },
+    { "path": "../source" },
+    { "path": "../compiler" },
+    { "path": "../target-mihomo" },
+    { "path": "../application" }
+  ]
+}

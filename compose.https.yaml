@@ -1,0 +1,25 @@
+# 与 compose.ghcr.yaml 叠加使用，应用端口仍只绑定回环。
+services:
+  caddy:
+    image: '${SUBWEAVE_CADDY_IMAGE:-caddy:2-alpine}'
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      SUBWEAVE_DOMAIN: '${SUBWEAVE_DOMAIN:?请设置 SUBWEAVE_DOMAIN}'
+      SUBWEAVE_ADMIN_DOMAIN: '${SUBWEAVE_ADMIN_DOMAIN:-}'
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - '${SUBWEAVE_CADDYFILE:-./deploy/Caddyfile}:/etc/caddy/Caddyfile:ro'
+      - caddy-data:/data
+      - caddy-config:/config
+    tmpfs: ['/tmp:size=16m,mode=1777']
+    depends_on:
+      subweave:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,15 @@
+{
+	admin off
+	skip_install_trust
+}
+
+{$SUBWEAVE_DOMAIN} {
+	# 不在入口转换响应体，保留配置保存和订阅条件请求的强 ETag。
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	# 默认不启用访问日志，防止订阅 URL 中的 token 被记录。
+	reverse_proxy subweave:8787
+}

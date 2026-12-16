@@ -1,0 +1,363 @@
+/* global window */
+import assert from 'node:assert/strict';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, basename } from 'node:path';
+import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
+import { createUnifiedServer } from '../apps/control/dist/all.js';
+import { ensureLocalInstallation } from '../apps/control/dist/initialize.js';
+import { prepareProjectSave } from '../apps/control/dist/project-save.js';
+import {
+  addOutputSubscription,
+  createCommonConfiguration,
+  importBaseConfiguration,
+  nodeCatalog,
+} from '../packages/project/dist/index.js';
+const { stringify, parse } = createRequire(
+  new URL('../packages/project/package.json', import.meta.url),
+)('yaml');
+process.env.SUBWEAVE_REFRESH_INTERVAL_SECONDS = '0';
+process.env.SUBWEAVE_BACKUP_INTERVAL_SECONDS = '0';
+const root = await mkdtemp(join(tmpdir(), 'subweave-live-ui-'));
+if (!basename(root).startsWith('subweave-live-ui-'))
+  throw new Error('unexpected temporary path');
+let server, browser, release;
+try {
+  const config = join(root, 'config'),
+    data = join(root, 'data');
+  const installation = await ensureLocalInstallation(config, data);
+  const fixture =
+    'proxies: [{name: first, type: ss, server: first.example.test, port: 443, cipher: aes-128-gcm, password: fixture-only}, {name: second, type: ss, server: second.example.test, port: 443, cipher: aes-128-gcm, password: fixture-only}]\nproxy-groups: [{name: Main, type: select, proxies: [first, second]}]\nrules: ["MATCH,Main"]\n';
+  const document = createCommonConfiguration(
+    importBaseConfiguration(fixture).document,
+  );
+  const ids = nodeCatalog(fixture, 'base-nodes').map((node) => node.id);
+  const first = document.profiles.find((profile) => !profile.common);
+  first.name = '订阅 A';
+  first.autoRefresh = false;
+  first.outputs = ['mihomo', 'uri'];
+  const second = addOutputSubscription(document, {
+    name: '订阅 B',
+    sourceIds: ['base-nodes'],
+    nodeIds: ids,
+  });
+  const temporary = addOutputSubscription(document, {
+    name: '仅测试排队',
+    sourceIds: ['base-nodes'],
+    nodeIds: ids,
+  });
+  await writeFile(installation.projectPath, stringify(document));
+  let entered;
+  const held = new Promise((resolve) => {
+    entered = resolve;
+  });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  server = await createUnifiedServer({
+    configDirectory: config,
+    dataDirectory: data,
+    adminToken: installation.adminToken,
+    prepareDraft: async (...args) => {
+      entered();
+      await gate;
+      return prepareProjectSave(...args);
+    },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  async function api(path, method = 'GET', body, etag) {
+    const response = await fetch(origin + path, {
+      method,
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        authorization: 'Bearer ' + installation.adminToken,
+        'content-type': 'application/json',
+        ...(etag ? { 'if-match': etag } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    assert.equal(
+      response.ok,
+      true,
+      'isolated API ' + path.split('?')[0] + ' HTTP ' + response.status,
+    );
+    return { response, data: await response.json() };
+  }
+  const initial = await api('/api/composition');
+  await api('/api/console-state');
+  const deletion = api(
+    '/api/composition',
+    'POST',
+    {
+      action: 'delete-subscription',
+      scope: 'subscription',
+      profileId: temporary.id,
+      confirmStopped: true,
+    },
+    initial.response.headers.get('etag'),
+  );
+  await held;
+  browser = await chromium.launch({
+    headless: true,
+    ...(process.env.SUBWEAVE_BROWSER_CHANNEL
+      ? { channel: process.env.SUBWEAVE_BROWSER_CHANNEL }
+      : process.platform === 'win32'
+        ? { channel: 'msedge' }
+        : {}),
+  });
+  const page = await browser.newPage();
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  const polls = [];
+  page.on('response', async (response) => {
+    if (!response.url().includes('/api/console-state?')) return;
+    const data = await response.json().catch(() => ({}));
+    polls.push({
+      status: response.status(),
+      unchanged: data.unchanged,
+      updating: data.updating,
+      revision: data.revision?.slice(0, 8),
+    });
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.goto(origin + '/admin/');
+  await page
+    .getByLabel('登录密钥', { exact: true })
+    .fill(installation.adminToken);
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.locator('#workspace').waitFor({ state: 'visible', timeout: 2000 });
+  await page
+    .locator('[data-subscription-cards] .output-card')
+    .first()
+    .waitFor({ timeout: 2000 });
+  assert.ok(
+    await page.getByText('仅测试排队', { exact: true }).isVisible(),
+    'login must use last complete snapshot without waiting for writer',
+  );
+  release();
+  await deletion;
+  await page
+    .locator('#remote-changes')
+    .waitFor({ state: 'visible' })
+    .catch(async (error) => {
+      console.error(
+        JSON.stringify({
+          phase: 'first-change',
+          hidden: await page.evaluate(() => document.hidden),
+          errors,
+          polls,
+        }),
+      );
+      throw error;
+    });
+  await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: '节点', exact: true })
+    .click();
+  await page.getByLabel('搜索节点名称、协议或地址').fill('example.test');
+  await page.getByLabel('搜索节点名称、协议或地址').press('Tab');
+  const row = (id) => page.locator('.node-row[data-node-id="' + id + '"]');
+  await row(ids[1]).getByText('名称与策略覆盖', { exact: true }).click();
+  const draft = row(ids[1]).getByLabel('自定义名称（留空恢复来源默认名）', {
+    exact: true,
+  });
+  await draft.fill('尚未保存的输入');
+  await row(ids[1]).evaluate((node) => {
+    window.unchangedRow = node;
+  });
+  const state = await api('/api/composition');
+  await api(
+    '/api/composition',
+    'POST',
+    {
+      action: 'save-node-metadata',
+      sourceId: 'base-nodes',
+      nodeId: ids[0],
+      name: '外部修改后的名称',
+      tags: [],
+    },
+    state.response.headers.get('etag'),
+  );
+  await page.locator('#remote-changes').waitFor({ state: 'visible' });
+  assert.equal(await row(ids[0]).getByRole('heading').innerText(), 'first');
+  await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  assert.equal(await draft.inputValue(), '尚未保存的输入');
+  assert.equal(
+    await row(ids[1]).evaluate((node) => window.unchangedRow === node),
+    true,
+  );
+  await row(ids[1])
+    .getByRole('button', { name: '取消修改', exact: true })
+    .first()
+    .click();
+  await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  assert.equal(
+    await row(ids[0]).getByRole('heading').innerText(),
+    '外部修改后的名称',
+  );
+  assert.equal(
+    await row(ids[1]).evaluate((node) => window.unchangedRow === node),
+    true,
+    'unchanged node row must not be rebuilt',
+  );
+  assert.equal(
+    await page.getByLabel('搜索节点名称、协议或地址').inputValue(),
+    'example.test',
+  );
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: '订阅管理', exact: true })
+    .click();
+  const card = (id) => page.locator('.output-card[data-live-key="' + id + '"]');
+  // A hash navigation click can finish before the hashchange handler renders.
+  // Hidden cards from the last visit are still queryable: do not capture those.
+  await card(second.id).waitFor({ state: 'visible' });
+  await card(second.id).evaluate((node) => {
+    window.unchangedCard = node;
+  });
+  const next = await api('/api/project');
+  const changed = parse(next.data.content);
+  changed.profiles.find((profile) => profile.id === first.id).name =
+    '订阅 A 更新';
+  await api(
+    '/api/project',
+    'PUT',
+    { content: stringify(changed) },
+    next.response.headers.get('etag'),
+  );
+  await page.locator('#remote-changes').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: '稍后', exact: true }).click();
+  assert.equal(await card(first.id).getByRole('heading').innerText(), '订阅 A');
+  // A later focus check can reveal a deferred snapshot only when a new revision arrives;
+  // the explicit toolbar refresh is intentionally not used here.
+  await page.getByRole('button', { name: '查看更新', exact: true }).click();
+  assert.equal(
+    await card(second.id).evaluate((node) => window.unchangedCard === node),
+    true,
+    'showing the change prompt must preserve the visible subscription card',
+  );
+  await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  assert.equal(
+    await card(first.id).getByRole('heading').innerText(),
+    '订阅 A 更新',
+  );
+  assert.equal(
+    await card(second.id).evaluate((node) => window.unchangedCard === node),
+    true,
+    'unchanged subscription card must not be rebuilt',
+  );
+  await card(first.id)
+    .getByRole('button', { name: '打开订阅', exact: true })
+    .click();
+  const settingsPanel = page.getByText('包含的节点、输出格式与自动更新', {
+    exact: true,
+  });
+  await settingsPanel.click();
+  const follow = page.getByLabel('自动发布已选本地节点的修改', { exact: true });
+  assert.equal(await follow.isChecked(), false);
+  await follow.check();
+  await page.getByRole('button', { name: '保存订阅设置', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
+  if (!(await follow.isVisible())) await settingsPanel.click();
+  assert.equal(await follow.isChecked(), true);
+  await page.getByText('发布节点顺序', { exact: true }).click();
+  const orderPanel = page.locator('[data-subscription-order]');
+  const orderedIds = () =>
+    orderPanel
+      .locator('[data-order-id]')
+      .evaluateAll((rows) => rows.map((row) => row.dataset.orderId));
+  await orderPanel.locator('[data-order-id]').first().waitFor();
+  const initialOrder = await orderedIds();
+  assert.equal(initialOrder.length, 2);
+  const rows = orderPanel.locator('[data-order-id]');
+  await rows.first().dragTo(rows.last());
+  assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
+  await orderPanel.getByRole('button', { name: '取消修改' }).click();
+  assert.deepEqual(await orderedIds(), initialOrder);
+  await orderPanel
+    .getByRole('button', { name: /^上移 / })
+    .last()
+    .click();
+  assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
+  await orderPanel.getByRole('button', { name: '保存节点顺序' }).click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
+  await orderPanel.locator('[data-order-id]').first().waitFor();
+  assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
+  await orderPanel.getByRole('button', { name: '恢复默认顺序' }).click();
+  assert.deepEqual(await orderedIds(), initialOrder);
+  await orderPanel.getByRole('button', { name: '取消修改' }).click();
+  assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
+  await page.getByText('节点在本订阅中的名称', { exact: true }).click();
+  const aliasRow = () =>
+    page.locator('.subscription-node-name[data-node-id="' + ids[0] + '"]');
+  await aliasRow()
+    .getByLabel('本订阅名称（留空跟随默认）')
+    .fill('只在 A 中改名');
+  await aliasRow()
+    .getByRole('button', { name: '保存本订阅名称', exact: true })
+    .click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
+  assert.equal(
+    await aliasRow().getByLabel('本订阅名称（留空跟随默认）').inputValue(),
+    '只在 A 中改名',
+  );
+  for (const [profile, expected] of [
+    [first, true],
+    [second, false],
+  ]) {
+    const current = await api('/api/composition');
+    const preview = await api(
+      '/api/preview',
+      'POST',
+      { profileId: profile.id },
+      current.response.headers.get('etag'),
+    );
+    assert.equal(
+      preview.data.outputs.some((output) =>
+        decodeURIComponent(output.content).includes('只在 A 中改名'),
+      ),
+      expected,
+    );
+  }
+  await aliasRow()
+    .getByRole('button', { name: '恢复默认名称', exact: true })
+    .click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
+  assert.equal(
+    await aliasRow().getByLabel('本订阅名称（留空跟随默认）').inputValue(),
+    '',
+  );
+  const restoredState = await api('/api/composition');
+  const restored = await api(
+    '/api/preview',
+    'POST',
+    { profileId: first.id },
+    restoredState.response.headers.get('etag'),
+  );
+  assert.equal(
+    restored.data.outputs.some((output) =>
+      output.content.includes('外部修改后的名称'),
+    ),
+    true,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 2,
+    ),
+    true,
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    '实时控制台回归通过：排队时缓存登录、变更提示、稍后、未保存输入保护、节点/订阅 DOM 增量保留、筛选保留和订阅名称覆盖/恢复隔离。',
+  );
+} finally {
+  release?.();
+  if (browser) await browser.close();
+  if (server) await new Promise((resolve) => server.close(resolve));
+  await rm(root, { recursive: true });
+}

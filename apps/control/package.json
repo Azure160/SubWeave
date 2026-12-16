@@ -1,0 +1,22 @@
+{
+  "name": "@subweave/control",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "bin": {
+    "subweave-all": "./dist/all-main.js"
+  },
+  "dependencies": {
+    "@subweave/application": "workspace:*",
+    "@subweave/compiler": "workspace:*",
+    "@subweave/cli": "workspace:*",
+    "@subweave/domain": "workspace:*",
+    "@subweave/project": "workspace:*",
+    "yaml": "2.9.0"
+  }
+}

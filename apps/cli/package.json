@@ -1,0 +1,45 @@
+{
+  "name": "@subweave/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "subweave": "./dist/main.js"
+  },
+  "exports": {
+    "./backup": {
+      "types": "./dist/backup.d.ts",
+      "import": "./dist/backup.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "tsc -b --clean",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@subweave/application": "workspace:*",
+    "@subweave/domain": "workspace:*",
+    "@subweave/distribution-bundle": "workspace:*",
+    "@subweave/input": "workspace:*",
+    "@subweave/project": "workspace:*",
+    "@subweave/release": "workspace:*",
+    "@subweave/rules": "workspace:*",
+    "@subweave/source": "workspace:*",
+    "@subweave/storage-local": "workspace:*",
+    "@subweave/target": "workspace:*",
+    "@subweave/target-mihomo": "workspace:*",
+    "yaml": "2.9.0"
+  }
+}
