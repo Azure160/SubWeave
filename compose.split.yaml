@@ -15,7 +15,7 @@ x-service-security: &service-security
 services:
   initialize:
     <<: *service-security
-    image: '${SUBWEAVE_IMAGE:-ghcr.io/azure160/subweave:edge}'
+    image: '${SUBWEAVE_IMAGE:-ghcr.io/azure160/subweave:latest}'
     restart: 'no'
     environment:
       SUBWEAVE_ADMIN_TOKEN: '${SUBWEAVE_ADMIN_TOKEN:?请设置至少 32 字节的管理令牌}'
@@ -36,7 +36,7 @@ services:
 
   subscription:
     <<: *service-security
-    image: '${SUBWEAVE_IMAGE:-ghcr.io/azure160/subweave:edge}'
+    image: '${SUBWEAVE_IMAGE:-ghcr.io/azure160/subweave:latest}'
     environment:
       SUBWEAVE_TOKEN_PEPPER: '${SUBWEAVE_TOKEN_PEPPER:-}'
     command:
@@ -60,7 +60,7 @@ services:
 
   control:
     <<: *service-security
-    image: '${SUBWEAVE_IMAGE:-ghcr.io/azure160/subweave:edge}'
+    image: '${SUBWEAVE_IMAGE:-ghcr.io/azure160/subweave:latest}'
     environment:
       SUBWEAVE_ADMIN_TOKEN: '${SUBWEAVE_ADMIN_TOKEN:?请设置至少 32 字节的管理令牌}'
       SUBWEAVE_TOKEN_PEPPER: '${SUBWEAVE_TOKEN_PEPPER:-}'
