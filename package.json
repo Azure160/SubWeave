@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsc -b",
     "bootstrap": "node scripts/bootstrap.mjs",
-    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "check": "node scripts/check-repository-hygiene.mjs && node scripts/format-client.mjs --check && pnpm format:check && pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "clean": "tsc -b --clean",
     "docker:up": "docker compose up --build -d",
     "format": "prettier --write .",
