@@ -14,10 +14,7 @@ export interface MihomoTargetManifest {
 }
 
 export type MihomoGroupType =
-  | 'select'
-  | 'url-test'
-  | 'fallback'
-  | 'load-balance';
+  'select' | 'url-test' | 'fallback' | 'load-balance';
 
 export interface MihomoPolicyGroup {
   readonly id: string;

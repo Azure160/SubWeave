@@ -13,13 +13,7 @@ export type NodeProtocol =
   | 'wireguard';
 
 export type TransportType =
-  | 'tcp'
-  | 'ws'
-  | 'grpc'
-  | 'http'
-  | 'h2'
-  | 'quic'
-  | 'xhttp';
+  'tcp' | 'ws' | 'grpc' | 'http' | 'h2' | 'quic' | 'xhttp';
 
 export interface TlsOptions {
   readonly enabled: boolean;

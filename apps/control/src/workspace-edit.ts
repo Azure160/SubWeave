@@ -385,10 +385,7 @@ export async function editWorkspace(
       : ['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'].includes(targetId)
         ? {
             targetBuiltIn: targetId as
-              | 'DIRECT'
-              | 'REJECT'
-              | 'REJECT-DROP'
-              | 'PASS',
+              'DIRECT' | 'REJECT' | 'REJECT-DROP' | 'PASS',
           }
         : undefined;
     if (!target)

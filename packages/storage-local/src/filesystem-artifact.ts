@@ -58,9 +58,11 @@ export class FilesystemArtifactStore implements ArtifactStore {
     try {
       await link(temporary, target);
     } catch (error) {
-      if (
-        !(error instanceof Error && 'code' in error && error.code === 'EEXIST')
-      )
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'EEXIST'
+      ))
         throw error;
     } finally {
       await rm(temporary, { force: true });

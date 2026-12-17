@@ -50,11 +50,9 @@ function secret(value: string): Uint8Array {
 /** Isolated cache; only verified bundles are cached, and concurrent refreshes coalesce. */
 export function createBundleHandler(loader: BundleLoader = fetchBundle) {
   let cached:
-    | { key: string; expires: number; value: DistributionBundle }
-    | undefined;
+    { key: string; expires: number; value: DistributionBundle } | undefined;
   let pending:
-    | { key: string; promise: Promise<DistributionBundle> }
-    | undefined;
+    { key: string; promise: Promise<DistributionBundle> } | undefined;
 
   async function load(
     environment: BundleEnvironment,

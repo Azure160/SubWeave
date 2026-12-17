@@ -431,8 +431,7 @@ export async function serveMcp(
     return;
   }
   const params = message.params as
-    | { name?: unknown; arguments?: unknown }
-    | undefined;
+    { name?: unknown; arguments?: unknown } | undefined;
   if (params?.name === 'subweave_read') {
     if (!validReadArguments(params.arguments)) {
       error(-32602, '读取参数无效');

@@ -64,8 +64,7 @@ export interface NotModifiedSubscription {
 }
 
 export type FetchedSubscription =
-  | FetchedSubscriptionContent
-  | NotModifiedSubscription;
+  FetchedSubscriptionContent | NotModifiedSubscription;
 
 function ipv4Number(address: string): number {
   return (

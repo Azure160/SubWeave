@@ -145,13 +145,11 @@ export async function createEncryptedBackup(
       try {
         add('data', name, await boundedRead(join(data, name)));
       } catch (error) {
-        if (
-          !(
-            error instanceof Error &&
-            'code' in error &&
-            error.code === 'ENOENT'
-          )
-        )
+        if (!(
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 'ENOENT'
+        ))
           throw error;
       }
     }

@@ -17,17 +17,10 @@ export interface SourceNodes {
 }
 
 export type DeduplicationMode =
-  | 'identity'
-  | 'endpoint-protocol'
-  | 'endpoint'
-  | 'name'
-  | 'custom';
+  'identity' | 'endpoint-protocol' | 'endpoint' | 'name' | 'custom';
 
 export type ConflictAction =
-  | 'first-source-wins'
-  | 'keep-all'
-  | 'select-source'
-  | 'merge-tags';
+  'first-source-wins' | 'keep-all' | 'select-source' | 'merge-tags';
 
 export interface ConflictResolution {
   readonly conflictKey: string;

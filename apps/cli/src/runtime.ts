@@ -1162,9 +1162,11 @@ export async function backupLocalRuntime(
       errorOnExist: true,
       force: false,
     }).catch((error: unknown) => {
-      if (
-        !(error instanceof Error && 'code' in error && error.code === 'ENOENT')
-      )
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      ))
         throw error;
     });
     if (!process.env.SUBWEAVE_TOKEN_PEPPER)
