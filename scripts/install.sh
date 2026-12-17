@@ -77,7 +77,7 @@ management_domain="${admin_domain:-$domain}"
       printf 'SUBWEAVE_ADMIN_DOMAIN=%s\nSUBWEAVE_CADDYFILE=./deploy/Caddyfile.split\n' "$admin_domain"
     fi
     if [[ "$mode" != '--from-source' ]]; then
-      printf 'SUBWEAVE_IMAGE=ghcr.io/azure160/subweave:edge\n'
+      printf 'SUBWEAVE_IMAGE=ghcr.io/azure160/subweave:latest\n'
     fi
   } > .env
 )
@@ -94,5 +94,5 @@ printf '保存恢复密钥：docker compose -f %s exec subweave node control/dis
 if [[ "$mode" == '--from-source' ]]; then
   echo '源码模式不需要 GHCR 权限。请记录当前 Git 提交，更新前先备份并检查变更。'
 else
-  echo '生产环境请固定已验证的版本或镜像 digest。私有镜像需要提前登录 GHCR。'
+  echo '默认使用 latest 正式版。生产环境可固定已验证的版本或镜像摘要。'
 fi
