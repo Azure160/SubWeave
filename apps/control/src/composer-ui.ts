@@ -2799,46 +2799,58 @@ function advancedPage() {
     box.append(el('p', name + '：' + error.message, 'notice warning'));
   }
   if (
-    (resolutionErrors.length || publications.some(item => item.activeReleaseId &&
-      !doc.profiles.some(profile => !profile.common && online(profile)?.id === item.id))) &&
+    (resolutionErrors.length ||
+      publications.some(
+        (item) =>
+          item.activeReleaseId &&
+          !doc.profiles.some(
+            (profile) => !profile.common && online(profile)?.id === item.id,
+          ),
+      )) &&
     publications.some((item) => item.activeReleaseId)
   )
-    details(box, resolutionErrors.length ? '草稿损坏时仍可停止线上分发' : '配置缺失：检查并停止仍在线的分发', (panel) => {
-      panel.append(
-        el(
-          'p',
-          '停发只改变线上状态，不删除待修复草稿。已下载的节点无法收回。',
-          'hint',
-        ),
-      );
-      for (const item of publications.filter(
-        (publication) => publication.activeReleaseId,
-      )) {
+    details(
+      box,
+      resolutionErrors.length
+        ? '草稿损坏时仍可停止线上分发'
+        : '配置缺失：检查并停止仍在线的分发',
+      (panel) => {
         panel.append(
-          el('p', item.id),
-          button('停止此订阅分发', async () => {
-            if (!confirm('停止该订阅所有链接的后续下载？')) return;
-            await api('/api/publications', {
-              method: 'POST',
-              body: JSON.stringify({
-                publicationId: item.id,
-                expectedReleaseId: item.activeReleaseId,
-                releaseId: null,
-              }),
-            });
-            await statuses();
-            // Preserve unsaved repair input: update only the emergency controls.
-            panel.replaceChildren(
-              el(
-                'p',
-                '已停止此订阅分发。可继续修复上方配置，或重新加载查看其他订阅。',
-                'notice',
-              ),
-            );
-          }),
+          el(
+            'p',
+            '停发只改变线上状态，不删除待修复草稿。已下载的节点无法收回。',
+            'hint',
+          ),
         );
-      }
-    });
+        for (const item of publications.filter(
+          (publication) => publication.activeReleaseId,
+        )) {
+          panel.append(
+            el('p', item.id),
+            button('停止此订阅分发', async () => {
+              if (!confirm('停止该订阅所有链接的后续下载？')) return;
+              await api('/api/publications', {
+                method: 'POST',
+                body: JSON.stringify({
+                  publicationId: item.id,
+                  expectedReleaseId: item.activeReleaseId,
+                  releaseId: null,
+                }),
+              });
+              await statuses();
+              // Preserve unsaved repair input: update only the emergency controls.
+              panel.replaceChildren(
+                el(
+                  'p',
+                  '已停止此订阅分发。可继续修复上方配置，或重新加载查看其他订阅。',
+                  'notice',
+                ),
+              );
+            }),
+          );
+        }
+      },
+    );
   const yaml = field('项目 YAML', content, 'textarea');
   yaml.control.rows = 22;
   yaml.control.wrap = 'off';
