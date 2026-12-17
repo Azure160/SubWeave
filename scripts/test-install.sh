@@ -57,11 +57,11 @@ export -f curl
 mkdir -p "$test_directory/registry"
 cd "$test_directory/registry"
 bash "$script_directory/install.sh" sub.example.com
-[[ "$(< .env)" == "$expected_env"$'\nSUBWEAVE_IMAGE=ghcr.io/azure160/subweave:edge' ]]
+[[ "$(< .env)" == "$expected_env"$'\nSUBWEAVE_IMAGE=ghcr.io/azure160/subweave:latest' ]]
 [[ "$(< "$INSTALL_TEST_LOG")" == *'compose -f compose.ghcr.yaml -f compose.https.yaml up -d'* ]]
 mkdir -p "$test_directory/registry-split"
 cd "$test_directory/registry-split"
 bash "$script_directory/install.sh" share.example.net --admin-domain clash.example.com
-[[ "$(< .env)" == "$expected_split"$'\nSUBWEAVE_IMAGE=ghcr.io/azure160/subweave:edge' ]]
+[[ "$(< .env)" == "$expected_split"$'\nSUBWEAVE_IMAGE=ghcr.io/azure160/subweave:latest' ]]
 [[ -f deploy/Caddyfile.split ]]
 printf '通过：两种部署的单/双域名、公开链接 Origin、拒绝覆盖、拒绝非法或重复域名\n'
