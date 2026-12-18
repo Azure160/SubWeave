@@ -51,7 +51,7 @@ export function createCommittedProjectReader(path: string) {
         string,
         Pick<
           ReturnType<typeof resolveCompositionProfile>,
-          'sourceIds' | 'nodeSelection'
+          'sourceIds' | 'nodeSelection' | 'policyGroupIds' | 'settings'
         >
       >,
       data: {
@@ -207,6 +207,27 @@ export async function readConsoleState(
               id: p.id,
               name: p.name,
               count,
+              groupCount: resolved.policyGroupIds.length,
+              outputs: p.outputs ?? document.outputs,
+              ...(publicationId ? { publicationId } : {}),
+              ...(p.followNodeEdits ? { followNodeEdits: true } : {}),
+              ...(p.autoRefresh ? { autoRefresh: true } : {}),
+              ...(p.policyGroupOverrides?.length ||
+              p.additionalPolicyGroupIds?.length ||
+              p.excludedPolicyGroupIds?.length
+                ? { customPolicies: true }
+                : {}),
+              ...(Object.keys(p.settings ?? {}).length
+                ? { settingsMode: 'override' }
+                : p.removeSettings?.some((key) =>
+                      Object.hasOwn(
+                        project.resolved[document.commonProfileId ?? '']
+                          ?.settings ?? {},
+                        key,
+                      ),
+                    )
+                  ? { settingsMode: 'remove' }
+                  : {}),
               live: publications.publications.some(
                 (item) => item.id === publicationId && item.activeReleaseId,
               ),

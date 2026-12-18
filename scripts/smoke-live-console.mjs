@@ -111,6 +111,15 @@ try {
   page.setDefaultTimeout(12000);
   const errors = [];
   const polls = [];
+  const reads = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname === '/api/console-state' &&
+      url.searchParams.get('view') !== 'changes'
+    )
+      reads.push(url.searchParams.get('view'));
+  });
   page.on('response', async (response) => {
     if (!response.url().includes('/api/console-state?')) return;
     const data = await response.json().catch(() => ({}));
@@ -157,11 +166,50 @@ try {
     });
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('#reload').disabled);
+  // Switching between summaries and direct legacy URLs must not acquire the project.
+  reads.length = 0;
+  const switchTo = async (profile) => {
+    await page
+      .locator('#output-navigation a[href="#subscriptions/' + profile.id + '"]')
+      .click();
+    await page
+      .locator('.desk-title h2')
+      .filter({ hasText: profile.name })
+      .waitFor();
+  };
+  await switchTo(first);
+  const summary = await page.locator('.desk-title .hint').innerText();
+  assert.match(summary, /Mihomo \/ URI.*2 个候选节点/);
+  await switchTo(second);
+  assert.deepEqual(reads, []);
+  await page.goto(origin + '/admin/?direct=1#versions/' + first.id);
+  await page
+    .getByLabel('登录密钥', { exact: true })
+    .fill(installation.adminToken);
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.locator('.desk-grid').waitFor();
+  assert.equal(await page.locator('.desk-title .hint').innerText(), summary);
+  await page.locator('#reload').click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
+  await page.locator('.desk-list a[href$="/history"]').click();
+  await page.getByText('尚无更新记录。', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '← 返回订阅详情' }).click();
+  await page.locator('.desk-list a[href$="/links"]').click();
+  await page.getByRole('button', { name: '创建新的独立链接' }).waitFor();
+  assert.deepEqual(reads, ['overview', 'overview']);
+  await page.getByRole('button', { name: '← 返回订阅详情' }).click();
+  await page.getByRole('button', { name: '检查并预览' }).click();
+  await page.getByRole('button', { name: '确认更新并创建链接' }).click();
+  await page.locator('.desk-title .online').waitFor();
+  await page.locator('.desk-list a[href$="/history"]').click();
+  await page.getByText('当前在线', { exact: true }).waitFor();
+  assert.deepEqual(reads, ['overview', 'overview', 'overview']);
   await page
     .getByRole('navigation')
     .getByRole('link', { name: '节点库', exact: true })
     .click();
   await page.getByLabel('搜索节点名称、协议或地址').fill('example.test');
+  assert.deepEqual(reads, ['overview', 'overview', 'overview', null]);
   await page.getByLabel('搜索节点名称、协议或地址').press('Tab');
   const row = (id) => page.locator('.node-row[data-node-id="' + id + '"]');
   await row(ids[1]).getByText('名称与策略覆盖', { exact: true }).click();

@@ -230,7 +230,7 @@ async function acceptChanges() {
     throw new Error('配置再次变化，请等待最新变更提示后重试。');
   if (overview) {
     installSnapshot(next.data, next.response);
-    if (!overview) render();
+    if (!overview || !listRoute()) render();
     else {
       navigation('subscriptions');
       subscriptionsPage(true);
@@ -522,6 +522,16 @@ function apply(data, response) {
   previews.clear();
 }
 async function statuses() {
+  if (overview) {
+    const snapshot = await api('/api/console-state?view=overview&fresh=1');
+    if (
+      snapshot.data.updating ||
+      snapshot.response.headers.get('etag') !== etag
+    )
+      throw new Error('配置已变化，请刷新后核对。');
+    installSnapshot(snapshot.data, snapshot.response);
+    return;
+  }
   const [sources, online] = await Promise.all([
     api('/api/sources/status'),
     api('/api/publications'),
@@ -547,6 +557,16 @@ function listRoute() {
     '#publish',
   ].includes(location.hash);
 }
+// Summary routes never mount project editors or submit a partial document.
+function summaryRoute() {
+  if (listRoute()) return true;
+  const [page, id, section] = location.hash.slice(1).split('/');
+  return (
+    ['subscriptions', 'publish', 'versions'].includes(page) &&
+    !!id &&
+    (!section || section === 'links' || section === 'history')
+  );
+}
 async function ensureFull(forWrite) {
   if (!overview) return;
   const { data, response } = await api('/api/console-state');
@@ -562,7 +582,7 @@ async function load(fresh = false) {
   const result = await api(
     '/api/console-state?' +
       new URLSearchParams({
-        ...(listRoute() && (!doc || fresh) ? { view: 'overview' } : {}),
+        ...(summaryRoute() && (!doc || fresh) ? { view: 'overview' } : {}),
         ...(fresh ? { fresh: '1' } : {}),
       }),
   );
@@ -830,14 +850,16 @@ function render() {
   navigation(page, id);
   q('#page-title').textContent = titles[page];
   document.title = titles[page] + ' · clash订阅管理';
-  if (overview) {
+  if (overview && !overview.some((item) => item.id === id)) {
     q('#scope').hidden = true;
     q('#open-import').hidden = false;
     q('[data-page="subscriptions"]').hidden = false;
     subscriptionsPage();
     return;
   }
-  activeProfile = doc.commonProfileId ?? doc.defaultProfile;
+  activeProfile = overview
+    ? undefined
+    : (doc.commonProfileId ?? doc.defaultProfile);
   editorSection = '';
   q('#scope').textContent = [
     'operations',
@@ -851,6 +873,7 @@ function render() {
       : '共享配置';
   q('#scope').hidden = false;
   q('#open-import').hidden =
+    overview ||
     !resolved[doc.commonProfileId] ||
     ![
       'subscriptions',
@@ -860,7 +883,7 @@ function render() {
       'rules',
       'settings',
     ].includes(page);
-  if (!doc.commonProfileId) {
+  if (!overview && !doc.commonProfileId) {
     if (['advanced', 'operations', 'security', 'preferences'].includes(page)) {
       q('[data-page="' + page + '"]').hidden = false;
       if (page === 'advanced') advancedPage();
@@ -875,7 +898,7 @@ function render() {
     return;
   }
   if (page === 'subscriptions' && id) {
-    const profile = doc.profiles.find((item) => item.id === id && !item.common);
+    const profile = outputProfiles().find((item) => item.id === id);
     if (profile) {
       activeProfile = id;
       if (section)
@@ -888,6 +911,11 @@ function render() {
       q('#scope').hidden = false;
       q('#page-title').textContent = profile.name;
       q('#open-import').hidden = true;
+      if (overview) {
+        q('[data-page="subscriptions"]').hidden = false;
+        subscriptionDetail(profile, section);
+        return;
+      }
       if (['policies', 'settings', 'rules'].includes(section)) {
         editorSection = section;
         page = section;
@@ -1645,13 +1673,14 @@ function subscriptionDetail(profile, section) {
   const formats = (profile.outputs ?? doc.outputs)
     .map((id) => (id === 'mihomo' ? 'Mihomo' : 'URI'))
     .join(' / ');
-  const live = !!online(profile)?.activeReleaseId;
+  const live = overview ? profile.live : !!online(profile)?.activeReleaseId;
   const rows = [
     ['range', '节点范围', '固定选择、跟随来源、排除个别节点', 'nodes'],
     ['names', '名称与排序', '仅在本订阅改名、调整发布顺序', 'edit'],
     [
       'policies',
       '策略组',
+      profile.customPolicies ||
       profile.policyGroupOverrides?.length ||
       profile.additionalPolicyGroupIds?.length ||
       profile.excludedPolicyGroupIds?.length
@@ -1662,9 +1691,10 @@ function subscriptionDetail(profile, section) {
     [
       'routing',
       '分流规则',
-      profile.routingPlanId
+      profile.routingPlanId || profile.routing === '单独路由'
         ? '单独设置整套路由'
-        : profile.trafficRuleGroupIds?.operation === 'prepend'
+        : profile.routing === '通用路由 + 本订阅例外' ||
+            profile.trafficRuleGroupIds?.operation === 'prepend'
           ? '通用路由 + 本订阅例外'
           : '继承共享规则，可添加例外或独立路由',
       'rules',
@@ -1672,9 +1702,11 @@ function subscriptionDetail(profile, section) {
     [
       'settings',
       '客户端设置',
+      profile.settingsMode === 'override' ||
       Object.keys(profile.settings ?? {}).length
         ? '有单独覆盖字段'
-        : profile.removeSettings?.some((key) =>
+        : profile.settingsMode === 'remove' ||
+            profile.removeSettings?.some((key) =>
               Object.hasOwn(resolved[doc.commonProfileId].settings, key),
             )
           ? '使用通用值，并移除部分客户端字段'
@@ -1831,9 +1863,11 @@ function subscriptionDetail(profile, section) {
       'p',
       formats +
         ' · ' +
-        allNodes().filter((node) => included(profile, node)).length +
+        (overview
+          ? profile.count
+          : allNodes().filter((node) => included(profile, node)).length) +
         ' 个候选节点 · ' +
-        routedGroupCount(profile) +
+        (overview ? profile.groupCount : routedGroupCount(profile)) +
         ' 个策略组',
       'hint',
     ),
@@ -2417,7 +2451,9 @@ async function previewSubscription(profile, target, host) {
   host.append(
     button('下载本次预览', () => download('clash.yaml', output?.content ?? '')),
     button(
-      online(profile)?.activeReleaseId ? '确认更新订阅' : '确认更新并创建链接',
+      (overview ? profile.live : online(profile)?.activeReleaseId)
+        ? '确认更新订阅'
+        : '确认更新并创建链接',
       async () => {
         if (previews.get(profile.id)?.id !== data.id)
           throw new Error('预览已失效，请重新检查。');
@@ -2668,15 +2704,17 @@ async function linksPage(host, profile) {
   );
 }
 async function historyPage(host, profile) {
-  const publication = online(profile);
-  if (!publication) {
+  const id = overview ? profile.publicationId : online(profile)?.id;
+  const data = id
+    ? (await api('/api/publications?publicationId=' + encodeURIComponent(id)))
+        .data
+    : undefined;
+  const publication = data?.publications.find((item) => item.id === id);
+  host.replaceChildren();
+  if (!publication || !data.history.length) {
     host.append(el('p', '尚无更新记录。', 'hint'));
     return;
   }
-  const { data } = await api(
-    '/api/publications?publicationId=' + encodeURIComponent(publication.id),
-  );
-  host.replaceChildren();
   for (const entry of data.history) {
     const row = el('div', undefined, 'source-settings');
     row.append(
@@ -3216,7 +3254,7 @@ addEventListener('hashchange', () => {
     render();
     window.scrollTo(0, 0);
   };
-  if (overview && !listRoute())
+  if (overview && !summaryRoute())
     void run(async () => {
       try {
         await ensureFull(false);

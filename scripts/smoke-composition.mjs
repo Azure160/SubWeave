@@ -298,6 +298,7 @@ try {
     .getByRole('link', { name: '来源与用量', exact: true })
     .click();
   const sourceCards = page.locator('#sources-view [data-source-card]');
+  await sourceCards.nth(1).waitFor();
   const reordered = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/composition') &&
