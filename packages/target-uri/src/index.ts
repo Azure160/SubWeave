@@ -96,6 +96,11 @@ function uri(node: CanonicalNode, name: string): string {
         put('security', 'reality');
         put('pbk', node.reality.publicKey);
         put('sid', node.reality.shortId);
+        if (node.reality.supportX25519Mlkem768 !== undefined)
+          put(
+            'support-x25519mlkem768',
+            String(node.reality.supportX25519Mlkem768),
+          );
         put('spx', node.spx);
       }
       return finish('vless', text(node.uuid));
@@ -109,6 +114,8 @@ function uri(node: CanonicalNode, name: string): string {
       put('obfs', node.obfs);
       return finish('hysteria', node.auth ? text(node.auth) : '');
     case 'hysteria2':
+      put('pinSHA256', node.tls?.fingerprint);
+      if (node.udp !== undefined) put('udp', String(node.udp));
       put('upmbps', node.upMbps);
       put('downmbps', node.downMbps);
       put('obfs', node.obfs);

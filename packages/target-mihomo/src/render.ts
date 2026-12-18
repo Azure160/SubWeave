@@ -158,6 +158,12 @@ function renderNode(node: CanonicalNode, name: string): ConfigObject {
           ? {
               'reality-opts': {
                 'public-key': node.reality.publicKey,
+                ...(node.reality.supportX25519Mlkem768 !== undefined
+                  ? {
+                      'support-x25519mlkem768':
+                        node.reality.supportX25519Mlkem768,
+                    }
+                  : {}),
                 ...(node.reality.shortId
                   ? { 'short-id': node.reality.shortId }
                   : {}),

@@ -39,6 +39,7 @@ async function setup(
     failFinalCommit?: boolean;
     subscriptionOrigin?: string;
     prepareDraftGate?: () => Promise<void>;
+    dynamicGroup?: boolean;
   } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), 'subweave-composition-http-'));
@@ -50,6 +51,12 @@ async function setup(
     importBaseConfiguration(template).document,
   );
   const profile = document.profiles.find((item) => !item.common)!;
+  if (options.dynamicGroup) {
+    const group = document.policyGroups[0]!;
+    group.sourceIds = ['base-nodes'];
+    delete group.nodeIds;
+    delete group.memberOrder;
+  }
   profile.autoRefresh = options.autoRefresh ?? false;
   profile.outputs = options.nodeOnly ? ['uri'] : ['mihomo', 'uri'];
   profile.nodeSelection = {
@@ -172,6 +179,154 @@ async function setup(
 }
 
 describe('composition publication HTTP boundary', () => {
+  it('keeps private REALITY and HY2 nodes scoped and rotates pins without reordering dynamic groups', async () => {
+    const t = await setup({ dynamicGroup: true });
+    try {
+      const edit = async (body: Record<string, unknown>) => {
+        const response = await t.command(body);
+        expect(response.status).toBe(200);
+        return (await response.json()) as {
+          documentJson: string;
+          selectedProfileId: string;
+          nodeDetails: string;
+        };
+      };
+      const shared: string[] = [];
+      for (const name of ['copy-a', 'copy-b']) {
+        const { selectedProfileId } = await edit({
+          action: 'create-subscription',
+          copyFrom: t.profile.id,
+          name,
+        });
+        await edit({
+          action: 'save-subscription',
+          scope: 'subscription',
+          profileId: selectedProfileId,
+          name,
+          sourceIds: ['base-nodes'],
+          nodeIds: [],
+          followSourceIds: ['base-nodes'],
+          outputs: ['mihomo'],
+          autoRefresh: false,
+        });
+        shared.push(selectedProfileId);
+      }
+      const created = await edit({
+        action: 'create-local-source',
+        name: 'private',
+      });
+      const sourceId = (
+        JSON.parse(created.documentJson) as ProjectDocument
+      ).sources.find((s) => s.name === 'private')!.id;
+      const reality = {
+        'public-key': 'mock-public-key',
+        'short-id': '0012',
+        'support-x25519mlkem768': true,
+      };
+      const vless = {
+        type: 'vless',
+        name: 'private',
+        server: 'private.example.org',
+        port: 443,
+        tls: true,
+        uuid: '11111111-1111-4111-8111-111111111111',
+        'reality-opts': reality,
+      };
+      await edit({ action: 'save-node', sourceId, proxy: vless });
+      const id = (proxy: object, source = 'base-nodes') =>
+        nodeCatalog(stringify({ proxies: [proxy] }), source)[0]!.id;
+      const nodeId = id(vless, sourceId);
+      const details = await edit({ action: 'inspect-node', sourceId, nodeId });
+      expect(JSON.parse(details.nodeDetails)).toEqual(vless);
+      const hy = (name: string, fingerprint: string) => ({
+        type: 'hysteria2',
+        name,
+        server: name + '.example.org',
+        port: 443,
+        password: 'fixture',
+        fingerprint,
+        udp: true,
+      });
+      const pins = [hy('alpha', 'ab'.repeat(32)), hy('beta', 'cd'.repeat(32))];
+      for (const proxy of pins)
+        await edit({ action: 'save-node', sourceId: 'base-nodes', proxy });
+      await edit({
+        action: 'save-subscription',
+        profileId: t.profile.id,
+        scope: 'subscription',
+        name: 'own',
+        sourceIds: ['base-nodes', sourceId],
+        nodeIds: [nodeId],
+        followSourceIds: ['base-nodes'],
+        outputs: ['mihomo', 'uri'],
+        autoRefresh: false,
+        followNodeEdits: true,
+      });
+      const preview = await t.preview();
+      const first = await t.confirm(preview.id);
+      const read = async (path: string) => {
+        const res = await fetch(t.origin + path);
+        expect(res.status).toBe(200);
+        return res.text();
+      };
+      const path = requirePath(first.body);
+      const before = await read(path);
+      expect(before).toBe(
+        preview.outputs.find((o) => o.target === 'mihomo')!.content,
+      );
+      const initial = parse(before) as {
+        proxies: Record<string, unknown>[];
+        'proxy-groups': { proxies: string[] }[];
+      };
+      expect(initial.proxies.find((p) => p.name === 'private')).toMatchObject(
+        vless,
+      );
+      for (const pin of pins) {
+        expect(initial.proxies.find((p) => p.name === pin.name)).toMatchObject(
+          pin,
+        );
+        expect(initial['proxy-groups'][0]!.proxies).toContain(pin.name);
+      }
+      expect(before).not.toContain('client-fingerprint');
+      expect(await read(first.body.paths!.uri!)).toContain(
+        'support-x25519mlkem768=true',
+      );
+      let expected = before;
+      for (const p of pins) {
+        // These fixtures reverse the ID-based order of the two nodes.
+        const pin = 'ab' + '0'.repeat(61) + (p.name === 'alpha' ? '8' : '4');
+        const replacement = { ...p, fingerprint: pin };
+        await edit({
+          action: 'save-node',
+          sourceId: 'base-nodes',
+          nodeId: id(p),
+          proxy: replacement,
+        });
+        expected = expected.replace(p.fingerprint, pin);
+        expect(await read(path)).toBe(expected);
+        expect(
+          (await t.preview()).outputs.find((o) => o.target === 'mihomo')!
+            .content,
+        ).toBe(expected);
+        expect(await read(first.body.paths!.uri!)).toContain(
+          'pinSHA256=' + pin,
+        );
+      }
+      for (const profileId of shared) {
+        const out = await t.request('/api/preview', { profileId });
+        expect(out.status).toBe(200);
+        const confirmed = await t.confirm(
+          ((await out.json()) as { id: string }).id,
+        );
+        const content = await read(requirePath(confirmed.body));
+        expect(content).not.toContain('private.example.org');
+        expect(content).toContain('alpha.example.org');
+        expect(content).toContain('beta.example.org');
+      }
+    } finally {
+      await t.close();
+    }
+  });
   it('follows only approved local edits across ID changes, keeping aliases and unrelated drafts isolated', async () => {
     const test = await setup();
     try {

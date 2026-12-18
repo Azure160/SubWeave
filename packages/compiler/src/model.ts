@@ -7,6 +7,7 @@ export interface SourceOrder {
   readonly namePrefix?: string;
   readonly nodeNames?: Readonly<Record<string, string>>;
   readonly nodeTags?: Readonly<Record<string, readonly string[]>>;
+  readonly nodeSortKeys?: Readonly<Record<string, string>>;
   readonly disabledNodeIds?: readonly string[];
   readonly conflictPolicy?: 'none' | 'ip' | 'ip-port';
 }

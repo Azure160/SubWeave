@@ -33,6 +33,7 @@ export interface TlsOptions {
 export interface RealityOptions {
   readonly publicKey: string;
   readonly shortId?: string;
+  readonly supportX25519Mlkem768?: boolean;
 }
 
 export interface TransportOptions {

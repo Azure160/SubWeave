@@ -48,7 +48,7 @@ export function createNodePage(ui) {
     vmess: ['uuid', 'cipher', 'alterId', 'tls', 'servername', 'network'],
     trojan: ['password', 'sni', 'skip-cert-verify', 'network'],
     hysteria: ['auth-str'],
-    hysteria2: ['password', 'sni', 'skip-cert-verify'],
+    hysteria2: ['password', 'sni', 'skip-cert-verify', 'fingerprint'],
     tuic: ['uuid', 'password'],
     anytls: ['password'],
     wireguard: ['private-key', 'public-key', 'ip'],
@@ -200,8 +200,16 @@ export function createNodePage(ui) {
           port: Number(port.control.value),
         };
         for (const [key, control] of controls)
-          if (control.type === 'checkbox') data[key] = control.checked;
-          else if (control.value !== '')
+          if (control.type === 'checkbox') {
+            if (
+              proxy &&
+              proxy.type === type.control.value &&
+              values[key] === undefined &&
+              !control.checked
+            )
+              continue;
+            data[key] = control.checked;
+          } else if (control.value !== '')
             data[key] =
               control.type === 'number' ? Number(control.value) : control.value;
         const save =

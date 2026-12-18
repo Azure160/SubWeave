@@ -94,6 +94,12 @@ const source = z.discriminatedUnion('type', [
   z.strictObject({
     ...sourceBase,
     type: z.literal('inline'),
+    nodeSortKeys: z
+      .record(
+        z.string().regex(/^[a-f0-9]{32}$/),
+        z.string().regex(/^[a-f0-9]{32}$/),
+      )
+      .optional(),
     content: z.string().max(2 * 1024 * 1024),
     managed: z.literal('personal').optional(),
   }),

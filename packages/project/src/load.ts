@@ -389,6 +389,9 @@ export async function loadLocalProject(
               ...(declaration.nodeNames
                 ? { nodeNames: declaration.nodeNames }
                 : {}),
+              ...(declaration.type === 'inline' && declaration.nodeSortKeys
+                ? { nodeSortKeys: declaration.nodeSortKeys }
+                : {}),
               ...(declaration.nodeTags
                 ? { nodeTags: declaration.nodeTags }
                 : {}),

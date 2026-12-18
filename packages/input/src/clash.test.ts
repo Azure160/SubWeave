@@ -3,6 +3,42 @@ import { describe, expect, it } from 'vitest';
 import { parseClashYaml } from './index.js';
 
 describe('Clash YAML input', () => {
+  it('validates the nested REALITY capability as a boolean only', () => {
+    const node = {
+      type: 'vless',
+      name: 'test',
+      server: 'test.example.org',
+      port: 443,
+      uuid: '11111111-1111-4111-8111-111111111111',
+      tls: true,
+    };
+    const read = (value: unknown, type = 'vless') =>
+      parseClashYaml(
+        JSON.stringify({
+          proxies: [
+            {
+              ...node,
+              type,
+              'reality-opts': {
+                'public-key': 'fixture',
+                'support-x25519mlkem768': value,
+              },
+            },
+          ],
+        }),
+        'fixture',
+      );
+    for (const flag of [true, false]) {
+      const parsed = read(flag);
+      expect(parsed.ok && parsed.value.nodes[0]).toMatchObject({
+        reality: { supportX25519Mlkem768: flag },
+        extensions: {},
+      });
+    }
+    for (const other of ['true', 1, null, {}])
+      expect(read(other).ok).toBe(false);
+    expect(read(true, 'vmess').ok).toBe(false);
+  });
   it('recognizes REALITY spx without rekeying an existing VLESS selection', () => {
     const raw = {
       name: 'edge',

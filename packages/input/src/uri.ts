@@ -132,6 +132,16 @@ function parseVless(url: URL, context: UriParseContext): Result<CanonicalNode> {
   const publicKey = url.searchParams.get('pbk') ?? undefined;
   const shortId = url.searchParams.get('sid') ?? undefined;
   const spx = url.searchParams.get('spx');
+  const support = url.searchParams.get('support-x25519mlkem768');
+  if (
+    support !== null &&
+    (security !== 'reality' || !['true', 'false', '1', '0'].includes(support))
+  )
+    return error(
+      context,
+      'URI_REALITY_SUPPORT_INVALID',
+      'Invalid REALITY support flag.',
+    );
   const udp = url.searchParams.get('udp');
   if (udp !== null && !['true', 'false', '1', '0'].includes(udp))
     return error(context, 'URI_VLESS_UDP_INVALID', 'Invalid VLESS UDP option.');
@@ -165,7 +175,15 @@ function parseVless(url: URL, context: UriParseContext): Result<CanonicalNode> {
     transport,
     ...(parsedTls ? { tls: parsedTls } : {}),
     ...(security === 'reality' && publicKey
-      ? { reality: { publicKey, ...(shortId ? { shortId } : {}) } }
+      ? {
+          reality: {
+            publicKey,
+            ...(shortId ? { shortId } : {}),
+            ...(support !== null
+              ? { supportX25519Mlkem768: support === 'true' || support === '1' }
+              : {}),
+          },
+        }
       : {}),
   });
 }
@@ -234,9 +252,18 @@ function parseHysteria2(
     );
 
   const key = sourceNodeKey('hysteria2', target.server, target.port);
-  const serverName =
-    url.searchParams.get('sni') ?? url.searchParams.get('peer') ?? undefined;
-  const insecureValue = url.searchParams.get('insecure');
+  const pins = ['pinSHA256', 'fingerprint'].flatMap((k) =>
+    url.searchParams.getAll(k),
+  );
+  if (new Set(pins).size > 1 || pins.some((pin) => !pin.trim()))
+    return error(
+      context,
+      'URI_HY2_PIN_INVALID',
+      'Empty or conflicting certificate pins.',
+    );
+  const udp = url.searchParams.get('udp');
+  if (udp !== null && !['true', 'false', '1', '0'].includes(udp))
+    return error(context, 'URI_HY2_UDP_INVALID', 'Invalid HY2 UDP option.');
   const obfs = url.searchParams.get('obfs') ?? undefined;
   const obfsPassword = url.searchParams.get('obfs-password') ?? undefined;
   const upMbps = url.searchParams.get('upmbps') ?? undefined;
@@ -248,6 +275,7 @@ function parseHysteria2(
     sourceNodeKey: key,
     displayName: displayName(url, target.server),
     protocol: 'hysteria2',
+    ...(udp !== null ? { udp: udp === 'true' || udp === '1' } : {}),
     tags: [],
     extensions: Object.fromEntries(url.searchParams),
     password,
@@ -256,11 +284,9 @@ function parseHysteria2(
     ...(upMbps ? { upMbps } : {}),
     ...(downMbps ? { downMbps } : {}),
     tls: {
+      ...tlsFromUrl(url, true),
       enabled: true,
-      ...(serverName ? { serverName } : {}),
-      ...(insecureValue === '1' || insecureValue === 'true'
-        ? { insecure: true }
-        : {}),
+      ...(pins[0] ? { fingerprint: pins[0] } : {}),
     },
   });
 }
@@ -712,6 +738,7 @@ export function parseShareUri(
         'pbk',
         'sid',
         'spx',
+        'support-x25519mlkem768',
         'udp',
         'flow',
       ],
@@ -756,6 +783,13 @@ export function parseShareUri(
         'insecure',
       ],
       hysteria2: [
+        'pinSHA256',
+        'fingerprint',
+        'fp',
+        'alpn',
+        'udp',
+        'security',
+        'allowInsecure',
         'sni',
         'peer',
         'insecure',

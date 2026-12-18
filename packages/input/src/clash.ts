@@ -186,7 +186,7 @@ function parseProxy(
     'grpc-opts': ['grpc-service-name'],
     'h2-opts': ['path', 'host'],
     'http-opts': ['path', 'headers', 'method'],
-    'reality-opts': ['public-key', 'short-id'],
+    'reality-opts': ['public-key', 'short-id', 'support-x25519mlkem768'],
   };
   for (const [field, allowed] of Object.entries(transportOptions)) {
     const options = raw[field];
@@ -197,7 +197,10 @@ function parseProxy(
     )
       return invalidField(field);
     for (const [key, value] of Object.entries(options)) {
-      if (key === 'headers') {
+      if (key === 'support-x25519mlkem768') {
+        if (type !== 'vless' || typeof value !== 'boolean')
+          return invalidField(`${field}.${key}`);
+      } else if (key === 'headers') {
         if (
           !isRecord(value) ||
           Object.values(value).some((item) =>
@@ -287,6 +290,7 @@ function parseProxy(
         : undefined;
       const publicKey = nonEmptyString(reality?.['public-key']);
       const shortId = nonEmptyString(reality?.['short-id']);
+      const support = reality?.['support-x25519mlkem768'];
       if (
         raw.spx !== undefined &&
         (!publicKey || typeof raw.spx !== 'string' || !raw.spx.startsWith('/'))
@@ -307,7 +311,15 @@ function parseProxy(
           transport: parsedTransport,
           ...(parsedTls ? { tls: parsedTls } : {}),
           ...(publicKey
-            ? { reality: { publicKey, ...(shortId ? { shortId } : {}) } }
+            ? {
+                reality: {
+                  publicKey,
+                  ...(shortId ? { shortId } : {}),
+                  ...(typeof support === 'boolean'
+                    ? { supportX25519Mlkem768: support }
+                    : {}),
+                },
+              }
             : {}),
         },
       };
@@ -492,6 +504,12 @@ function parseProxy(
   }
 
   if (type === 'hysteria' || type === 'hysteria2') {
+    if (
+      type === 'hysteria2' &&
+      raw.fingerprint !== undefined &&
+      (!nonEmptyString(raw.fingerprint) || raw.tls === false)
+    )
+      return invalidField('fingerprint');
     const password = nonEmptyString(raw.password);
     const auth = nonEmptyString(raw['auth-str']) ?? nonEmptyString(raw.auth);
     if (type === 'hysteria2' && !password) return missing('password');
@@ -515,6 +533,7 @@ function parseProxy(
           'obfs',
           'obfs-password',
           'sni',
+          'client-fingerprint',
           'skip-cert-verify',
           'fingerprint',
           'alpn',

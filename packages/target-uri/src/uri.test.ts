@@ -4,6 +4,26 @@ import { expect, it } from 'vitest';
 import { renderUriList } from './index.js';
 
 const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+it('round trips certificate pins separately from client fingerprints', () => {
+  const pin = Array(32).fill('AB').join(':');
+  const read = (query: string) =>
+    parseShareUri('hy2://fixture@hy.example.org:443?' + query, {
+      sourceId: 'fixture',
+    });
+  const parsed = read('pinSHA256=' + encodeURIComponent(pin) + '&fp=chrome');
+  if (!parsed.ok) throw new Error('invalid fixture');
+  expect(parsed.value).toMatchObject({
+    tls: { fingerprint: pin, clientFingerprint: 'chrome' },
+    extensions: {},
+  });
+  const out = renderUriList({ nodes: [parsed.value] });
+  if (!out.ok) throw new Error('cannot export');
+  expect(
+    Object.fromEntries(new URL(out.value.content.trim()).searchParams),
+  ).toMatchObject({ pinSHA256: pin, fp: 'chrome' });
+  expect(read('pinSHA256=').ok).toBe(false);
+  expect(read('pinSHA256=bad&fingerprint=other').ok).toBe(false);
+});
 it('exports TCP REALITY YAML with client fingerprint, UDP and SpiderX', () => {
   const parsed = parseClashYaml(
     JSON.stringify({

@@ -396,6 +396,72 @@ try {
     },
   );
   await scenario(
+    '编辑 HY2 指纹与 VLESS 名称不丢失证书固定或 REALITY 布尔选项',
+    undefined,
+    async ({ page, command, login, ready, read }) => {
+      const reality = {
+        'public-key': 'fixture',
+        'short-id': '0123',
+        'support-x25519mlkem768': true,
+      };
+      for (const proxy of [
+        {
+          name: 'PinDemo',
+          type: 'hysteria2',
+          server: 'hy.example.com',
+          port: 443,
+          password: 'fixture',
+          fingerprint: 'ab'.repeat(32),
+        },
+        {
+          name: 'RealityDemo',
+          type: 'vless',
+          server: 'v.example.com',
+          port: 443,
+          uuid: '11111111-1111-4111-8111-111111111111',
+          tls: true,
+          'reality-opts': reality,
+        },
+      ])
+        await command('save-node', { sourceId: 'base-nodes', proxy });
+      await login('nodes');
+      for (const name of ['PinDemo', 'RealityDemo']) {
+        const row = page.locator('.node-row').filter({ hasText: name });
+        await row
+          .getByRole('button', { name: '查看 / 编辑', exact: true })
+          .click();
+        if (name === 'PinDemo')
+          await row
+            .getByLabel('fingerprint', { exact: true })
+            .fill('06'.repeat(32));
+        else
+          await row
+            .getByLabel('节点名称', { exact: true })
+            .fill('RealityEdited');
+        const saved = page.waitForResponse(
+          (r) =>
+            r.url().endsWith('/api/composition') &&
+            r.request().method() === 'POST',
+        );
+        await row.getByRole('button', { name: '应用节点修改' }).click();
+        assert.equal((await saved).status(), 200);
+        await ready();
+      }
+      const proxies = parse(
+        (await read()).document.sources.find((s) => s.id === 'base-nodes')
+          .content,
+      ).proxies;
+      const pin = proxies.find((p) => p.name === 'PinDemo');
+      assert.equal(pin.fingerprint, '06'.repeat(32));
+      assert.equal(pin['client-fingerprint'], undefined);
+      assert.equal(pin['skip-cert-verify'], undefined);
+      assert.deepEqual(
+        proxies.find((p) => p.name === 'RealityEdited')['reality-opts'],
+        reality,
+      );
+    },
+  );
+  await scenario(
     '订阅自己的例外不应出现在通用规则库',
     undefined,
     async ({ page, output, command, login }) => {

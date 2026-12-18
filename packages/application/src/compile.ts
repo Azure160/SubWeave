@@ -375,6 +375,21 @@ export function compileProject(
   if (!assigned.ok) return failure(diagnostics);
 
   const visibleAssignments = assigned.value.filter(({ excluded }) => !excluded);
+  // Preserve dynamic group order across local certificate rotations, after
+  // deduplication but before explicit group slots and subscription ordering.
+  const sortKeys = new Map(
+    selectedSources.flatMap(({ source }) =>
+      Object.entries(source.nodeSortKeys ?? {}),
+    ),
+  );
+  if (sortKeys.size)
+    visibleAssignments.sort(
+      ({ node: a }, { node: b }) =>
+        (sortKeys.get(a.id) ?? a.id).localeCompare(
+          sortKeys.get(b.id) ?? b.id,
+          'en',
+        ) || a.id.localeCompare(b.id, 'en'),
+    );
   const nodes = visibleAssignments.map(({ node }) => node);
   const visibleIds = new Set(nodes.map((node) => node.id));
   const knownInputIds = new Set(

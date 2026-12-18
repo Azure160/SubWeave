@@ -277,6 +277,21 @@ export function updateLocalNode(
     }
     if (source.disabledNodeIds)
       source.disabledNodeIds = remap(source.disabledNodeIds);
+    // The pin participates in connection identity. Retain the previous
+    // presentation key, not the previous credential or a frozen group list.
+    if (
+      source.nodeSortKeys?.[id] ||
+      (original?.protocol === 'hysteria2' &&
+        replacement?.protocol === 'hysteria2' &&
+        original.tls?.fingerprint !== replacement.tls?.fingerprint)
+    ) {
+      const keys = source.nodeSortKeys ?? {};
+      const key = keys[id] ?? id;
+      Reflect.deleteProperty(keys, id);
+      if (replacement && replacement.id !== key) keys[replacement.id] = key;
+      if (Object.keys(keys).length) source.nodeSortKeys = keys;
+      else delete source.nodeSortKeys;
+    }
     if (source.nodeTags && Object.hasOwn(source.nodeTags, id)) {
       const tags = source.nodeTags[id];
       source.nodeTags = Object.fromEntries(
@@ -436,6 +451,8 @@ export function removeLocalNodes(
   source.disabledNodeIds = (source.disabledNodeIds ?? []).filter(
     (id) => !removed.has(id),
   );
+  if (source.nodeSortKeys)
+    for (const id of removed) Reflect.deleteProperty(source.nodeSortKeys, id);
   const assignments = new Set(
     document.assignmentRules
       .filter(
