@@ -933,7 +933,7 @@ export function mountWorkspace(ctx) {
           method: 'POST',
           body: JSON.stringify({
             action: 'inspect-online-rules',
-            content: ctx.getContent(),
+            ...(ctx.composition ? {} : { content: ctx.getContent() }),
             profileId: profile(),
             ...requested,
             ...(group ? { id: group.id } : {}),
@@ -1185,7 +1185,7 @@ export function mountWorkspace(ctx) {
           'span',
           group.sourceIds.length
             ? '动态更新'
-            : group.rules.length +
+            : (group.ruleCount ?? group.rules.length) +
                 (group.onlineSourceId ? ' 条 · 固定快照' : ' 条'),
           'badge',
         ),
@@ -1299,8 +1299,16 @@ export function mountWorkspace(ctx) {
         const d = el('details');
         d.append(el('summary', '展开规则 / 编辑'));
         let drawn = false;
-        d.ontoggle = () => {
+        d.ontoggle = async () => {
           if (d.open && !drawn) {
+            if (!group.rules) {
+              await ctx.run(() => ctx.loadRules(group));
+              if (!group.rules) {
+                d.open = false;
+                return;
+              }
+              if (!d.isConnected || !d.open || drawn) return;
+            }
             drawn = true;
             ruleEntries(d, group);
             const bulk = el('details');

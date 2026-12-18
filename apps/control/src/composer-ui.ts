@@ -1,10 +1,10 @@
 export const COMPOSER_HTML = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>clash订阅管理</title><link rel="stylesheet" href="/app.css"><link rel="modulepreload" href="/workspace.js"><link rel="modulepreload" href="/nodes.js"><link rel="modulepreload" href="/sources.js"></head>
-<body><main><header class="login-brand"><h1>clash订阅管理</h1></header>
-<section class="auth" aria-labelledby="login-title"><h2 id="login-title">登录</h2><label for="token">登录密钥</label><input id="token" type="password" autocomplete="off" placeholder="输入登录密钥"><button id="connect">登录</button></section>
+<body><main><header class="login-brand"><div class="wordmark"><span aria-hidden="true"></span>SubWeave</div><h1>clash订阅管理</h1></header>
+<section class="auth" aria-labelledby="login-title"><h2 id="login-title">登录工作台</h2><label for="token">登录密钥</label><input id="token" type="password" autocomplete="off" placeholder="输入登录密钥"><button id="connect">登录</button></section>
 <p id="notification" role="alert" hidden></p>
 <div id="auth-expired" class="notice warning" hidden>登录已失效，请重新登录。<button id="reauth" type="button">重新登录</button></div>
-<div data-operation hidden><p role="status" aria-live="polite"></p><button type="button" data-cancel-read class="secondary" hidden>取消本次读取 / 检查</button></div>
+<div data-operation hidden><p role="status" aria-live="polite"></p><button type="button" data-cancel-read class="secondary" hidden aria-label="取消本次读取 / 检查">取消</button></div>
 <section id="workspace" hidden><aside><a class="wordmark" href="#subscriptions"><span aria-hidden="true"></span>SubWeave</a><button id="nav-toggle" type="button" class="secondary" aria-controls="main-navigation" aria-expanded="false">菜单</button>
 <nav id="main-navigation" aria-label="主菜单">
 <div class="nav-section">我的订阅<button id="new-output" type="button" aria-label="添加订阅" title="新建订阅" hidden>＋</button></div>
@@ -16,7 +16,7 @@ export const COMPOSER_HTML = `<!doctype html>
 <a href="#security" data-icon="key">访问与密钥</a><a href="#operations" data-icon="tasks">任务与备份</a><a href="#advanced" data-icon="code">高级配置</a>
 <button id="disconnect" type="button" class="secondary" data-icon="logout">退出登录</button></nav></aside>
 <div class="workspace-content"><div class="workspace-toolbar"><div><p id="scope" class="eyebrow" hidden></p><h2 id="page-title">订阅管理</h2></div><div class="toolbar-actions"><button id="open-import" class="secondary" hidden>导入内容</button><button id="reload" class="secondary">刷新</button><button id="review-changes" class="secondary" hidden>查看更新</button></div></div><p id="dirty" class="hint" role="status" hidden></p>
-<p id="workspace-loading" class="notice" role="status" hidden>登录成功，正在读取已保存的配置快照…</p>
+
 <p id="snapshot-status" class="hint" role="status" hidden>后台正在处理，当前显示最近一次完整快照；写入仍需通过最新版本校验。</p>
 <div id="remote-changes" class="notice" role="status" hidden><p></p><button id="accept-changes" type="button">更新变动内容</button><button id="defer-changes" type="button" class="secondary">稍后</button></div>
 <section data-page="migration" hidden><div id="migration-view"></div></section>
@@ -31,7 +31,7 @@ export const COMPOSER_HTML = `<!doctype html>
 <section data-page="preferences" hidden><div id="preferences-view"></div></section>
 <section data-page="advanced" hidden><div id="advanced-view"></div></section>
 </div></section>
-<dialog id="import-dialog" aria-labelledby="import-title"><div class="dialog-head"><h2 id="import-title">导入内容</h2><button id="close-import" class="secondary" aria-label="关闭导入">关闭</button></div><div data-operation hidden><p role="status" aria-live="polite"></p><button type="button" data-cancel-read class="secondary" hidden>取消本次读取 / 检查</button></div><div id="import-view"></div></dialog>
+<dialog id="import-dialog" aria-labelledby="import-title"><div class="dialog-head"><h2 id="import-title">导入内容</h2><button id="close-import" class="secondary" aria-label="关闭导入">关闭</button></div><div data-operation hidden><p role="status" aria-live="polite"></p><button type="button" data-cancel-read class="secondary" hidden aria-label="取消本次读取 / 检查">取消</button></div><div id="import-view"></div></dialog>
 </main><script type="module" src="/app.js"></script></body></html>`;
 
 export const COMPOSER_CSS = `.nav-section{font-size:11px;letter-spacing:2px;padding:12px;color:#8b97a9}.scope-badge{font-size:13px;color:#365ad7}.workspace-content>[data-page]>div:empty{display:none}.subscription-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}.summary-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #edf0f5}.summary-row small{display:block;color:#73829a}.summary-row button{flex-shrink:0}.tab-actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}dialog{border:1px solid #dce3ee;border-radius:14px;width:min(760px,94vw);max-height:90vh;padding:24px;color:inherit}dialog::backdrop{background:#15264199}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.compact-form{display:grid;gap:12px}.compact-form label{display:grid;gap:5px}.compact-form input,.compact-form select,.compact-form textarea{width:100%}.compact-form label.check{display:flex}.compact-form .check input{width:17px}.compact-form textarea{min-height:90px}.source-settings{margin-top:10px;padding:12px;border:1px solid #e1e7f1;border-radius:8px}.source-settings summary{color:#52677f}.output-card{background:white;border:1px solid #dce3ee;border-radius:12px;padding:20px;margin:14px 0}.output-card h3{margin:0 0 8px}.danger{color:#a53d36!important;border-color:#eac8c5!important;background:white!important}article>details{padding:10px 0;border-bottom:1px solid #edf0f5}dialog form{margin-top:14px}.form-actions{display:flex;gap:10px;flex-wrap:wrap}.flow-back{margin:12px 0}.output-config{max-height:460px;overflow:auto}.source-selection{padding:12px;border:1px solid #e0e6ef;border-radius:9px;margin:12px 0}.source-selection legend{font-weight:600}.status-line{font-size:13px;color:#64758e}.empty-state{text-align:center;padding:36px 18px}.empty-state button{margin:6px}.link-secret{width:100%;font-family:ui-monospace,monospace}.mini-actions{margin-top:10px}@media(max-width:700px){.summary-row{align-items:flex-start}.dialog-head{align-items:flex-start}dialog{padding:16px}}`;
@@ -69,7 +69,10 @@ const previews = new Map();
 const subscriptionNameViews = new Map();
 const dirtyForms = new Set();
 let eventForm;
-let readController;
+let readController,
+  nextRoute,
+  statusTimer,
+  statusVisible = false;
 let sessionExpired = false;
 let consoleRevision = '',
   snapshotSections,
@@ -221,7 +224,9 @@ async function acceptChanges() {
     return;
   }
   const next = await api(
-    '/api/console-state' + (overview ? '?view=overview' : ''),
+    '/api/console-state?view=' + (overview ? 'overview' : editorView()),
+    {},
+    true,
   );
   if (
     next.data.updating ||
@@ -294,13 +299,21 @@ async function acceptChanges() {
   );
 }
 function operationStatus(message, cancellable = false) {
-  document.querySelectorAll('[data-operation]').forEach((bar) => {
-    bar.hidden = !message;
-    bar.querySelector('p').textContent = message;
-    const cancel = bar.querySelector('[data-cancel-read]');
-    cancel.hidden = !cancellable;
-    cancel.disabled = false;
-  });
+  const show = () => {
+    statusTimer = undefined;
+    statusVisible = !!message;
+    document.querySelectorAll('[data-operation]').forEach((bar) => {
+      bar.hidden =
+        !message || !!bar.closest('dialog') !== q('#import-dialog').open;
+      bar.querySelector('p').textContent = message;
+      const cancel = bar.querySelector('[data-cancel-read]');
+      cancel.hidden = !cancellable;
+      cancel.disabled = false;
+    });
+  };
+  clearTimeout(statusTimer);
+  if (!message || statusVisible) show();
+  else statusTimer = setTimeout(show, 320);
 }
 document.querySelectorAll('[data-cancel-read]').forEach((button) => {
   button.onclick = () => readController?.abort();
@@ -344,7 +357,10 @@ const titles = {
   advanced: '高级配置',
 };
 function notify(message, error = false) {
-  const box = q('#notification');
+  const box =
+    error && q('#import-dialog').open
+      ? q('#import-feedback')
+      : q('#notification');
   box.textContent = message;
   box.hidden = false;
   box.classList.toggle('warning', error);
@@ -436,8 +452,22 @@ async function api(path, options = {}, cancellable = false) {
   if (controller) {
     readController = controller;
     operationStatus(
-      '正在读取或检查配置。取消只会放弃本次结果，不修改已保存配置或在线订阅。',
+      options.method === 'POST'
+        ? '正在检查配置…'
+        : path.includes('view=group')
+          ? '正在读取规则组…'
+          : '正在加载配置…',
       true,
+    );
+  } else if (busy && options.method && options.method !== 'GET') {
+    operationStatus(
+      path === '/api/auth/login'
+        ? '正在验证登录密钥…'
+        : path === '/api/auth/logout'
+          ? '正在退出登录…'
+          : path === '/api/confirm'
+            ? '正在发布订阅…'
+            : '正在提交更改…',
     );
   }
   try {
@@ -454,6 +484,7 @@ async function api(path, options = {}, cancellable = false) {
       if (controller?.signal.aborted) throw error;
       return { error: '响应内容无效' };
     });
+    controller?.signal.throwIfAborted();
     if (!response.ok) {
       if (response.status === 401 && path !== '/api/auth/login') {
         sessionExpired = true;
@@ -473,29 +504,30 @@ async function api(path, options = {}, cancellable = false) {
   } finally {
     if (controller && readController === controller) {
       readController = undefined;
-      operationStatus(
-        busy ? '正在处理，请稍候。保存或更新操作提交后不可中途撤销。' : '',
-      );
+      operationStatus('');
     }
   }
 }
 async function run(work) {
   if (busy) return;
   busy = true;
-  operationStatus('正在处理，请稍候。保存或更新操作提交后不可中途撤销。');
+  operationStatus('正在读取数据…');
   const controls = [
     ...document.querySelectorAll('button,input,select,textarea'),
-  ].filter((node) => !node.disabled && !node.matches('[data-cancel-read]'));
+  ].filter(
+    (node) => !node.disabled && !node.matches('[data-cancel-read],#nav-toggle'),
+  );
   controls.forEach((node) => (node.disabled = true));
   try {
     await work();
   } catch (error) {
-    notify(
-      error.name === 'AbortError'
-        ? '已取消本次读取或检查。已保存配置和在线订阅不变，可以修改输入后重试。'
-        : error.message,
-      true,
-    );
+    if (!nextRoute)
+      notify(
+        error.name === 'AbortError'
+          ? '已取消本次读取或检查。已保存配置和在线订阅不变，可以修改输入后重试。'
+          : error.message,
+        true,
+      );
   } finally {
     busy = false;
     operationStatus('');
@@ -503,6 +535,12 @@ async function run(work) {
     controls.forEach((node) => {
       if (node.isConnected) node.disabled = false;
     });
+    if (nextRoute) {
+      const target = nextRoute;
+      nextRoute = undefined;
+      if (location.href !== target) location.href = target;
+      else dispatchEvent(new HashChangeEvent('hashchange'));
+    }
   }
 }
 function apply(data, response) {
@@ -512,7 +550,7 @@ function apply(data, response) {
   if (data.documentJson) doc = JSON.parse(data.documentJson);
   if (data.resolvedJson) resolved = JSON.parse(data.resolvedJson);
   resolutionErrors = data.resolutionErrors ?? [];
-  if (data.content !== undefined) content = data.content;
+  if (data.compact || data.content !== undefined) content = data.content;
   baselineNeeded = true;
   etag = response.headers.get('etag') ?? etag;
   if (data.catalog && data.catalogSourceId)
@@ -567,9 +605,17 @@ function summaryRoute() {
     (!section || section === 'links' || section === 'history')
   );
 }
+function editorView() {
+  return location.hash.split('/')[0] === '#advanced' ? 'advanced' : 'editor';
+}
 async function ensureFull(forWrite) {
-  if (!overview) return;
-  const { data, response } = await api('/api/console-state');
+  if (!overview && !(editorView() === 'advanced' && content === undefined))
+    return;
+  const { data, response } = await api(
+    '/api/console-state?view=' + editorView(),
+    {},
+    true,
+  );
   if (
     forWrite &&
     (data.revision !== consoleRevision || response.headers.get('etag') !== etag)
@@ -582,9 +628,11 @@ async function load(fresh = false) {
   const result = await api(
     '/api/console-state?' +
       new URLSearchParams({
-        ...(summaryRoute() && (!doc || fresh) ? { view: 'overview' } : {}),
+        view: summaryRoute() && (!doc || fresh) ? 'overview' : editorView(),
         ...(fresh ? { fresh: '1' } : {}),
       }),
+    {},
+    true,
   );
   if (
     loaded &&
@@ -639,7 +687,7 @@ async function inspect(action, options = {}) {
     '/api/composition',
     {
       method: 'POST',
-      headers: { 'if-match': etag },
+      headers: { 'if-match': etag, 'x-console-view': 'inspect' },
       body: JSON.stringify({
         action,
         scope:
@@ -666,7 +714,7 @@ async function command(action, options = {}) {
     return;
   const result = await api('/api/composition', {
     method: 'POST',
-    headers: { 'if-match': etag },
+    headers: { 'if-match': etag, 'x-console-view': 'editor' },
     body: JSON.stringify({
       action,
       scope: activeProfile === doc.commonProfileId ? 'common' : 'subscription',
@@ -749,7 +797,32 @@ function mountEditors() {
     getEditorSection: () => editorSection,
     getResult: () => ({}),
     hasAdvancedPending: () => false,
-    api: async (path, options) => api(path, options),
+    api: async (path, options) =>
+      path === '/api/workspace/transform'
+        ? api(path, { ...options, headers: { 'if-match': etag } }, true)
+        : api(path, options),
+    loadRules: async (group) => {
+      const { data, response } = await api(
+        '/api/console-state?view=group&group=' + encodeURIComponent(group.id),
+        { headers: { 'if-match': etag } },
+        true,
+      );
+      if (
+        response.headers.get('etag') !== etag ||
+        !doc.trafficRuleGroups.includes(group)
+      )
+        throw new Error('配置已变化，请刷新。');
+      group.rules = data.rows.map(
+        ([id, matcher, value, targetGroupId, targetBuiltIn, noResolve]) => ({
+          id,
+          matcher,
+          value,
+          targetGroupId,
+          targetBuiltIn,
+          noResolve,
+        }),
+      );
+    },
     run,
     command,
     inspect,
@@ -1290,7 +1363,11 @@ function openImport() {
   render();
   markPending(false);
   const host = q('#import-view');
-  host.replaceChildren();
+  const feedback = el('p', undefined, 'notice');
+  feedback.id = 'import-feedback';
+  feedback.setAttribute('role', 'alert');
+  feedback.hidden = true;
+  host.replaceChildren(feedback);
   const name = field('导入名称', '新来源'),
     origin = select(
       '输入方式',
@@ -1421,6 +1498,7 @@ function openImport() {
           .filter(([, control]) => control.checked)
           .map(([key]) => key),
       };
+      feedback.hidden = true;
       if (!digest) {
         const data = await inspect('preview-import', options),
           preview = data.importPreview;
@@ -3041,6 +3119,12 @@ function operationsPage() {
 function advancedPage() {
   const host = q('#advanced-view');
   host.replaceChildren();
+  if (typeof content !== 'string') {
+    host.append(
+      el('p', '完整项目尚未加载，请刷新后再编辑。', 'notice warning'),
+    );
+    return;
+  }
   const box = article(
     host,
     '高级配置',
@@ -3148,11 +3232,15 @@ q('#connect').onclick = () =>
     q('#workspace').hidden = false;
     q('.auth').hidden = true;
     document.body.classList.add('connected');
-    q('#workspace-loading').hidden = false;
+    routeHash = location.hash;
     try {
       await load();
-    } finally {
-      q('#workspace-loading').hidden = true;
+    } catch (error) {
+      if (!loaded && error.name === 'AbortError' && !listRoute()) {
+        history.replaceState(null, '', '#subscriptions');
+        await load();
+      }
+      throw error;
     }
   });
 q('#token').addEventListener('keydown', (event) => {
@@ -3221,7 +3309,6 @@ q('#open-import').onclick = () =>
   run(async () => {
     if (!canLeave()) return;
     await ensureFull(false);
-    render();
     openImport();
   });
 q('#close-import').onclick = () => {
@@ -3240,7 +3327,20 @@ q('#import-dialog').addEventListener('cancel', (event) => {
   else markPending(false);
 });
 addEventListener('hashchange', () => {
-  if (!loaded) return;
+  if (!loaded) {
+    if (busy && token)
+      history.replaceState(
+        null,
+        '',
+        routeHash || location.pathname + location.search,
+      );
+    return;
+  }
+  if (busy && readController && !q('#import-dialog').open) {
+    nextRoute = location.href;
+    readController.abort();
+    return;
+  }
   if (busy || !canLeave()) {
     history.replaceState(
       null,
@@ -3254,13 +3354,21 @@ addEventListener('hashchange', () => {
     render();
     window.scrollTo(0, 0);
   };
-  if (overview && !summaryRoute())
+  if (
+    (overview && !summaryRoute()) ||
+    (editorView() === 'advanced' && content === undefined)
+  )
     void run(async () => {
       try {
         await ensureFull(false);
         navigate();
       } catch (error) {
-        history.replaceState(null, '', routeHash);
+        if (!nextRoute)
+          history.replaceState(
+            null,
+            '',
+            routeHash || location.pathname + location.search,
+          );
         throw error;
       }
     });

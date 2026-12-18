@@ -178,6 +178,28 @@ try {
       .waitFor();
   };
   await switchTo(first);
+  // Hold an editor response, then navigate before it arrives. Never install stale data.
+  let unblock;
+  const blocked = new Promise((resolve) => {
+    unblock = resolve;
+  });
+  const path = '**/api/console-state?view=editor';
+  await page.route(path, async (route) => {
+    await blocked;
+    await route.abort().catch(() => undefined);
+  });
+  await page.locator('.desk-list a[href$="/range"]').click();
+  const progress = page.locator('[data-operation]:visible');
+  await progress.waitFor();
+  assert.match(await progress.innerText(), /加载配置/);
+  assert.doesNotMatch(await progress.innerText(), /撤销/);
+  await switchTo(second);
+  unblock();
+  await page.unroute(path);
+  await progress.waitFor({ state: 'hidden' });
+  assert.deepEqual(reads, ['editor']);
+  reads.length = 0;
+  await switchTo(first);
   const summary = await page.locator('.desk-title .hint').innerText();
   assert.match(summary, /Mihomo \/ URI.*2 个候选节点/);
   await switchTo(second);
@@ -209,7 +231,7 @@ try {
     .getByRole('link', { name: '节点库', exact: true })
     .click();
   await page.getByLabel('搜索节点名称、协议或地址').fill('example.test');
-  assert.deepEqual(reads, ['overview', 'overview', 'overview', null]);
+  assert.deepEqual(reads, ['overview', 'overview', 'overview', 'editor']);
   await page.getByLabel('搜索节点名称、协议或地址').press('Tab');
   const row = (id) => page.locator('.node-row[data-node-id="' + id + '"]');
   await row(ids[1]).getByText('名称与策略覆盖', { exact: true }).click();

@@ -73,7 +73,7 @@ try {
   await page.locator('#workspace').waitFor({ state: 'visible' });
   await ready();
   assert.ok((await page.title()).endsWith(' · clash订阅管理'));
-  assert.equal(await page.locator('.wordmark').innerText(), 'SubWeave');
+  assert.equal(await page.locator('aside .wordmark').innerText(), 'SubWeave');
   assert.deepEqual(
     await page
       .locator('#main-navigation > a')

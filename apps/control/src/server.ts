@@ -68,6 +68,7 @@ import {
   readSourcesState,
 } from './console-sources.js';
 import {
+  editorDocument,
   createCommittedProjectReader,
   createConsoleCache,
   readConsoleState,
@@ -751,6 +752,16 @@ export function createControlServer(options: ControlServerOptions): Server {
         const payload: unknown = JSON.parse(await readBody(request));
         if (!payload || typeof payload !== 'object' || Array.isArray(payload))
           throw new Error('工作区操作无效');
+        if (
+          'action' in payload &&
+          payload.action === 'inspect-online-rules' &&
+          !('content' in payload)
+        ) {
+          const current = await readCommittedProject();
+          if (request.headers['if-match'] !== current.etag)
+            throw new ProjectConflictError();
+          Object.assign(payload, { content: current.data.content });
+        }
         json(
           response,
           200,
@@ -763,6 +774,28 @@ export function createControlServer(options: ControlServerOptions): Server {
         return;
       }
       if (request.method === 'GET' && url.pathname === '/api/console-state') {
+        if (url.searchParams.get('view') === 'group') {
+          const current = await readCommittedProject();
+          if (request.headers['if-match'] !== current.etag)
+            throw new ProjectConflictError();
+          const group = current.document.trafficRuleGroups.find(
+            (g) => g.id === url.searchParams.get('group'),
+          );
+          if (!group) throw new UserActionError('规则组不存在，请刷新。');
+          response.setHeader('etag', current.etag);
+          // Positional rows avoid repeating six JSON keys for every rule.
+          json(response, 200, {
+            rows: group.rules.map((r) => [
+              r.id,
+              r.matcher,
+              r.value,
+              r.targetGroupId,
+              r.targetBuiltIn,
+              r.noResolve,
+            ]),
+          });
+          return;
+        }
         if (url.searchParams.get('fresh') === '1') await consoleCache.refresh();
         const cached = await consoleCache.read().catch(() => undefined);
         if (!cached) {
@@ -772,7 +805,7 @@ export function createControlServer(options: ControlServerOptions): Server {
           return;
         }
         const {
-          snapshot: { overview, ...snapshot },
+          snapshot: { overview, editorJson, ...snapshot },
           updating,
         } = cached;
         response.setHeader(
@@ -804,7 +837,23 @@ export function createControlServer(options: ControlServerOptions): Server {
                     sections: snapshot.sections,
                     updating,
                   }
-                : { ...snapshot, updating },
+                : ['editor', 'advanced'].includes(
+                      url.searchParams.get('view') ?? '',
+                    ) && overview
+                  ? {
+                      ...snapshot,
+                      updating,
+                      composition: {
+                        ...snapshot.composition,
+                        content:
+                          url.searchParams.get('view') === 'advanced'
+                            ? snapshot.composition.content
+                            : undefined,
+                        documentJson: editorJson,
+                        compact: true,
+                      },
+                    }
+                  : { ...snapshot, updating },
         );
         return;
       }
@@ -1052,6 +1101,11 @@ export function createControlServer(options: ControlServerOptions): Server {
                 }
               }
             } else {
+              if (request.headers['x-console-view'] === 'inspect') {
+                response.setHeader('etag', state.etag);
+                json(response, 200, result);
+                return;
+              }
               extra = result;
             }
           }
@@ -1091,9 +1145,17 @@ export function createControlServer(options: ControlServerOptions): Server {
               )
             : {};
           // Explicit authenticated editing payloads, not diagnostic objects: preserve exact values.
+          const compact =
+            request.headers['x-console-view'] === 'editor' &&
+            document.commonProfileId &&
+            !resolutionErrors.length;
           json(response, 200, {
-            content: current.content,
-            documentJson: JSON.stringify(document),
+            ...(compact
+              ? { compact: true, documentJson: editorDocument(document) }
+              : {
+                  content: current.content,
+                  documentJson: JSON.stringify(document),
+                }),
             resolvedJson: JSON.stringify(resolved),
             resolutionErrors,
             ...extra,

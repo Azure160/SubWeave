@@ -611,6 +611,28 @@ describe('composition publication HTTP boundary', () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       const prior = (await snapshot.json()) as { revision: string };
+      const compact = await test.request('/api/console-state?view=editor');
+      expect(compact.headers.get('cache-control')).toBe('no-store');
+      const editor = (await compact.json()) as {
+        composition: { documentJson: string };
+        revision: string;
+      };
+      expect(editor.revision).toBe(prior.revision);
+      expect(editor.composition).not.toHaveProperty('content');
+      expect(editor.composition.documentJson).not.toContain('fake-one');
+      const group = (
+        JSON.parse(editor.composition.documentJson) as {
+          trafficRuleGroups: [{ id: string; ruleCount: number }];
+        }
+      ).trafficRuleGroups[0];
+      expect(group).not.toHaveProperty('rules');
+      expect(group.ruleCount).toBe(1);
+      const groupPath =
+        '/api/console-state?view=group&group=' + encodeURIComponent(group.id);
+      expect((await fetch(test.origin + groupPath)).status).toBe(401);
+      const groupResponse = await test.request(groupPath);
+      expect(groupResponse.headers.get('cache-control')).toBe('no-store');
+      expect(await groupResponse.text()).toContain('example.com');
       for (const view of ['overview', 'changes']) {
         const response = await test.request(
           '/api/console-state?fresh=1&view=' + view,
@@ -669,6 +691,16 @@ describe('composition publication HTTP boundary', () => {
           })
         ).status,
       ).toBe(200);
+      expect(
+        (
+          await fetch(test.origin + groupPath, {
+            headers: {
+              authorization: 'Bearer ' + grant.secret,
+              'if-match': '"stale"',
+            },
+          })
+        ).status,
+      ).toBe(412);
       await test.request('/api/access/keys/' + grant.id, undefined, 'DELETE');
       expect(
         (

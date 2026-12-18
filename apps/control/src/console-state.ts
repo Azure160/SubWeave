@@ -1,12 +1,35 @@
 import { createHash } from 'node:crypto';
 import { parse } from 'yaml';
 import {
+  type ProjectDocument,
   projectDocumentSchema,
   resolveCompositionProfile,
 } from '@subweave/project';
 import { readProjectState } from './project-save.js';
 import { readSourcesState, readPublicationsState } from './console-sources.js';
 
+// Editor commands carry only deltas; the server always applies them to the
+// committed document. Keep exception rows used by the subscription editor.
+export function editorDocument(document: ProjectDocument) {
+  const exceptions = new Set(
+    document.profiles.flatMap((p) =>
+      !p.common && p.trafficRuleGroupIds?.operation === 'prepend'
+        ? p.trafficRuleGroupIds.values
+        : [],
+    ),
+  );
+  return JSON.stringify({
+    ...document,
+    sources: document.sources.map((source) =>
+      source.type === 'inline' ? { ...source, content: undefined } : source,
+    ),
+    trafficRuleGroups: document.trafficRuleGroups.map((group) =>
+      exceptions.has(group.id) || group.rules.length === 0
+        ? group
+        : { ...group, ruleCount: group.rules.length, rules: undefined },
+    ),
+  });
+}
 export function createCommittedProjectReader(path: string) {
   let cached: Awaited<ReturnType<typeof build>> | undefined;
   function build(current: Awaited<ReturnType<typeof readProjectState>>) {
@@ -47,6 +70,7 @@ export function createCommittedProjectReader(path: string) {
     return {
       etag: current.etag,
       document,
+      editorJson: editorDocument(document),
       resolved: resolved as Record<
         string,
         Pick<
@@ -248,6 +272,7 @@ export async function readConsoleState(
       : undefined;
   return {
     overview,
+    editorJson: project.editorJson,
     etag: project.etag,
     revision: hash(sections),
     sections,
