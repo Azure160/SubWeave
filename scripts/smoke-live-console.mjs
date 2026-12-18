@@ -188,6 +188,7 @@ try {
   await page.locator('#remote-changes').waitFor({ state: 'visible' });
   assert.equal(await row(ids[0]).getByRole('heading').innerText(), 'first');
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
   assert.equal(await draft.inputValue(), '尚未保存的输入');
   assert.equal(
     await row(ids[1]).evaluate((node) => window.unchangedRow === node),
@@ -198,6 +199,7 @@ try {
     .first()
     .click();
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
   assert.equal(
     await row(ids[0]).getByRole('heading').innerText(),
     '外部修改后的名称',

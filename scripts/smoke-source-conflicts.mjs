@@ -110,6 +110,7 @@ try {
       .getByRole('navigation')
       .getByRole('link', { name: '节点库', exact: true })
       .click();
+    await page.locator('.node-row').first().waitFor();
     assert.equal(
       await page.locator('.node-row').count(),
       3,
@@ -204,6 +205,7 @@ try {
   const sourceCard = page
     .locator('#sources-view [data-source-card]')
     .filter({ hasText: '测试外部来源' });
+  await sourceCard.waitFor();
   if (!(await sourceCard.evaluate((element) => element.open)))
     await sourceCard.locator('summary').first().click();
   const deleted = page.waitForResponse(
@@ -217,6 +219,7 @@ try {
   assert.equal((await deleted).status(), 200);
   await ready();
   await page.getByRole('link', { name: '节点库', exact: true }).click();
+  await page.locator('.node-row').first().waitFor();
   assert.equal(await page.locator('.node-row').count(), 1);
   assert.equal(
     await page
