@@ -1,6 +1,6 @@
 # API 与 MCP
 
-在“设置 → 访问与密钥”创建独立的 API/MCP 密钥，按工具分别授权并设置有效期。不要把网页登录密钥交给 AI。登录密钥遗失时，可在可信主机执行 `docker compose exec subweave node control/dist/all-main.js recover-login` 创建恢复密钥。
+在「系统管理」的「访问与密钥」中创建独立的 API/MCP 密钥，按工具分别授权并设置有效期。不要把网页登录密钥交给 AI。登录密钥遗失时，可在可信主机执行 `docker compose exec subweave node control/dist/all-main.js recover-login` 创建恢复密钥。
 
 ## 连接
 
@@ -29,6 +29,14 @@
 永久删除使用 `delete-subscription`，需要 write 和 publish。先向用户确认订阅名称，再传入 `scope: subscription`、`profileId` 和 `confirmStopped: true`。服务会同时停止分发、删除所有链接及发布版本。临时暂停请使用停发，不要删除。
 
 部署、恢复备份和恢复登录需要主机权限，见[部署指南](single-host.md)。
+
+## 本地节点分组
+
+在通用配置中执行 `create-local-source`，传入 `name` 创建空分组。重新读取项目并取得新来源的 ID 与 ETag。
+
+`add-personal-nodes` 可接收单个 `proxy` 对象或批量 `nodes` 文本。可选的 `sourceId` 指定本地来源，省略时使用默认组。`groupId` 指定策略组。显式指定不存在的来源、外部订阅或文件来源会被拒绝。对已有节点但不在通用配置中的分组，须确认接受整个分组重新加入的影响后再设置 `confirmAttachSource`。
+
+`delete-source` 禁止删除默认本地分组，包括带 `detach` 的请求。若只想清空节点，请使用节点删除操作。完整项目 YAML 的替换与恢复属于独立的管理操作。
 
 ## 在线分流规则
 

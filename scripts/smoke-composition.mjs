@@ -99,7 +99,7 @@ try {
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.locator('#workspace').waitFor({ state: 'visible' });
   await ready();
-  assert.equal(await page.locator('#main-navigation > a').count(), 9);
+  assert.equal(await page.locator('#main-navigation > a').count(), 8);
   await page.getByRole('button', { name: '导入内容', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('导入名称', { exact: true }).fill('原配置');
@@ -303,7 +303,7 @@ try {
     .map((source) => source.id);
   await page
     .getByRole('navigation')
-    .getByRole('link', { name: '来源与用量', exact: true })
+    .getByRole('link', { name: '节点库', exact: true })
     .click();
   const sourceCards = page.locator('#sources-view [data-source-card]');
   await sourceCards.nth(1).waitFor();

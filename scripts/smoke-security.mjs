@@ -89,7 +89,6 @@ try {
     [
       '#subscriptions',
       '#nodes',
-      '#sources',
       '#policies',
       '#rules',
       '#settings',

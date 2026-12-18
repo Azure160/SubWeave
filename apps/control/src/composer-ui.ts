@@ -13,7 +13,7 @@ export const COMPOSER_HTML = `<!doctype html>
 <a href="#subscriptions" data-icon="matrix" aria-label="全部订阅">全部订阅<small id="output-count"></small></a>
 <div id="output-navigation"></div>
 <span class="nav-section">共享配置</span>
-<a href="#nodes" data-icon="nodes">节点库</a><a href="#sources" data-icon="sources">来源与用量</a><a href="#policies" data-icon="groups">策略组</a><a href="#rules" data-icon="rules">分流规则</a><a href="#settings" data-icon="settings">客户端设置</a>
+<a href="#nodes" data-icon="nodes">节点库</a><a href="#policies" data-icon="groups">策略组</a><a href="#rules" data-icon="rules">分流规则</a><a href="#settings" data-icon="settings">客户端设置</a>
 <span class="nav-section">系统管理</span>
 <a href="#security" data-icon="key">访问与密钥</a><a href="#operations" data-icon="tasks">任务与备份</a><a href="#advanced" data-icon="code">高级配置</a>
 <button id="disconnect" type="button" class="secondary" data-icon="logout">退出登录</button></nav></aside>
@@ -24,7 +24,6 @@ export const COMPOSER_HTML = `<!doctype html>
 <div class="form-actions"><button id="accept-changes" type="button">更新变动内容</button><button id="defer-changes" type="button" class="secondary">稍后</button></div></div>
 <section data-page="migration" hidden><div id="migration-view"></div></section>
 <section data-page="nodes" hidden><div id="nodes-view"></div></section>
-<section data-page="sources" hidden><div id="sources-view"></div></section>
 <section data-page="policies" hidden><div id="policies-view"></div></section>
 <section data-page="rules" hidden><div id="rules-view"></div></section>
 <section data-page="settings" hidden><div id="settings-view"></div></section>
@@ -246,8 +245,7 @@ async function acceptChanges() {
     notify('已更新变动内容，未变化的订阅保持原位。');
     return;
   }
-  const changed = changedSections(pendingSnapshot.data),
-    beforeSources = JSON.stringify(doc.sources);
+  const changed = changedSections(pendingSnapshot.data);
   const scroll = window.scrollY,
     projectChanged = pendingSnapshot.response.headers.get('etag') !== etag;
   const [, previousId] = location.hash.slice(1).split('/');
@@ -262,11 +260,8 @@ async function acceptChanges() {
   installSnapshot(data, response);
   const [page, id, section] = location.hash.slice(1).split('/');
   navigation(page, id);
-  if (page === 'sources' && changed.includes('nodes')) {
-    if (beforeSources !== JSON.stringify(doc.sources)) sourcesPage(true);
-    else refreshSourceSummaries();
-  } else if (
-    page === 'nodes' &&
+  if (
+    ['nodes', 'sources'].includes(page) &&
     changed.includes('nodes') &&
     editors?.refreshNodes
   ) {
@@ -350,7 +345,6 @@ for (const type of ['input', 'change'])
   );
 const titles = {
   nodes: '节点库',
-  sources: '来源与用量',
   policies: '策略组',
   rules: '分流规则',
   settings: '客户端设置',
@@ -811,6 +805,9 @@ function mountEditors() {
     getNodeConflicts: () => nodeConflicts,
     reconcileRows,
     refreshNodeStatuses: statuses,
+    sourceCard,
+    defaultLocal,
+    hasDirtyForm: (host) => [...dirtyForms].some((f) => host.contains(f)),
     resolve: resolution,
     getEditorSection: () => editorSection,
     getResult: () => ({}),
@@ -910,6 +907,7 @@ function navigation(page, id) {
     link.append(icon('user'), el('span', profile.name));
     list.append(link);
   }
+  if (page === 'sources') page = 'nodes';
   const hash =
     '#' +
     page +
@@ -929,6 +927,7 @@ function render() {
   q('#nav-toggle').setAttribute('aria-expanded', 'false');
   routeHash = location.hash;
   let [page, id, section] = location.hash.slice(1).split('/');
+  if (page === 'sources') page = 'nodes';
   if (['versions', 'publish'].includes(page)) page = 'subscriptions';
   if (page === 'overview' || !titles[page]) page = 'subscriptions';
   const broken =
@@ -974,17 +973,9 @@ function render() {
       : '共享配置';
   q('#scope').hidden = false;
   q('#open-import').hidden =
-    page === 'sources' ||
     overview ||
     !resolved[doc.commonProfileId] ||
-    ![
-      'subscriptions',
-      'sources',
-      'nodes',
-      'policies',
-      'rules',
-      'settings',
-    ].includes(page);
+    !['subscriptions', 'nodes', 'policies', 'rules', 'settings'].includes(page);
   if (!overview && !doc.commonProfileId) {
     if (['advanced', 'operations', 'security', 'preferences'].includes(page)) {
       q('[data-page="' + page + '"]').hidden = false;
@@ -1045,8 +1036,7 @@ function render() {
       actions.append(auditButton());
       q('#rules-view').prepend(actions);
     }
-  } else if (page === 'sources') sourcesPage();
-  else if (page === 'subscriptions')
+  } else if (page === 'subscriptions')
     activeProfile !== doc.commonProfileId
       ? subscriptionDetail(current(), section)
       : subscriptionsPage();
@@ -1073,7 +1063,13 @@ function migration() {
     command('enable-composition', { baseId: base.control.value }),
   );
 }
-function sourceTile(list, source, index, ordered, drawSettings, drawQuota) {
+function defaultLocal() {
+  return (
+    doc.sources.find((s) => s.type === 'inline' && s.managed === 'personal') ??
+    doc.sources.find((s) => s.type === 'inline')
+  );
+}
+function sourceTile(source, index, ordered, drawSettings, drawQuota, addNode) {
   const card = el('section', undefined, 'source-tile');
   const top = el('div', undefined, 'source-top');
   const badge = el('span', undefined, 'source-symbol');
@@ -1097,7 +1093,9 @@ function sourceTile(list, source, index, ordered, drawSettings, drawQuota) {
           : '外部订阅'
         : source.type === 'file'
           ? '本地文件'
-          : '本地维护',
+          : defaultLocal()?.id === source.id
+            ? '本地维护 · 默认分组'
+            : '本地维护',
     ),
   );
   const handle = el('span', '⋮⋮', 'source-grip');
@@ -1122,6 +1120,7 @@ function sourceTile(list, source, index, ordered, drawSettings, drawQuota) {
   });
   load.prepend(icon('refresh'));
   if (source.type !== 'inline') actions.append(load);
+  else actions.append(button('在此组新增', () => addNode(source.id)));
   panelAction(panels, '来源设置', drawSettings, actions);
   if (source.type === 'url')
     panelAction(panels, '额度保护', drawQuota, actions);
@@ -1145,252 +1144,216 @@ function sourceTile(list, source, index, ordered, drawSettings, drawQuota) {
     actions.append(moves);
   }
   card.append(top, runtime, actions, panels);
-  list.append(card);
   drawSourceRuntime(runtime, source.id);
   return card;
 }
-function sourcesPage(incremental = false, destination) {
-  const host = destination ?? q('#sources-view');
-  if (incremental && host.querySelector('[data-source-cards]')) {
-    const fresh = el('div');
-    sourcesPage(false, fresh);
-    reconcileRows(host.querySelector('[data-source-cards]'), [
-      ...fresh.querySelector('[data-source-cards]').children,
-    ]);
-    refreshSourceSummaries();
-    return;
-  }
-  host.replaceChildren();
-  const ordered = [...doc.sources].sort(
-    (a, b) => b.priority - a.priority || a.id.localeCompare(b.id),
-  );
-  const heading = el('div', undefined, 'page-intro');
-  const title = el('div');
-  title.append(
-    el('h2', '节点来源 · ' + ordered.length),
-    el('p', '按优先级排列，位置靠前的来源优先保留。', 'hint'),
-  );
-  const add = button('添加来源', openImport, true);
-  heading.append(title, add);
-  const list = el('div');
-  list.dataset.sourceCards = '';
-  host.append(heading, list);
-  if (!ordered.length)
-    list.append(
-      el('p', '还没有来源。可以导入配置文件或订阅地址。', 'workspace-empty'),
-    );
-  const cards = ordered.map((source, index) =>
-    sourceTile(
-      list,
-      source,
-      index,
-      ordered,
-      (panel) => {
-        const name = field('来源名称', source.name),
-          prefix = field('节点名称前缀', source.namePrefix ?? ''),
-          fields = [name, prefix];
-        let address, metered, conflictPolicy;
-        if (source.type === 'url') {
-          address = field(
-            '订阅 URL（含密钥，请勿公开）',
-            source.url,
-            'password',
-          );
-          metered = check('这是收费机场', source.metered);
-          conflictPolicy = select(
-            '冲突处理',
-            [
-              ['', '沿用原有精确去重（兼容）'],
-              ['none', '不处理'],
-              ['ip', 'IP 唯一'],
-              ['ip-port', 'IP＋端口唯一'],
-            ],
-            source.conflictPolicy ?? '',
-          );
-          fields.push(
-            address,
-            metered,
-            conflictPolicy,
-            el(
-              'p',
-              '按来源排序保留先出现的节点。节点页会标记重复项，原始节点不删除，各输出订阅按所选范围去重。IP 指配置中的地址（域名按名称比较，不查询 DNS）；IP 唯一会忽略端口、协议和账号的差别。',
-              'hint',
-            ),
-          );
-        }
-        if (source.type === 'file')
-          panel.append(el('p', '服务器挂载文件：' + source.file, 'hint'));
-        form(panel, fields, '保存来源设置', () =>
-          command('save-source', {
-            sourceId: source.id,
-            name: name.control.value,
-            prefix: prefix.control.value,
-            ...(address
-              ? {
-                  url: address.control.value,
-                  metered: metered.control.checked,
-                  conflictPolicy: conflictPolicy.control.value,
-                }
-              : {}),
-          }),
-        );
-        const actions = actionRow(panel);
-        actions.append(
-          button('删除来源', () => {
-            if (
-              confirm(
-                '删除「' +
-                  source.name +
-                  '」并解除所有编辑引用？已发布内容不会自动变化。请先确认受影响订阅和节点。',
-              )
-            )
-              return command('delete-source', {
-                sourceId: source.id,
-                detach: true,
-              });
-          }),
-        );
-      },
-      (guardPanel) => {
-        const guard = source.quotaGuard ?? {},
-          enabled = check('启用额度策略', !!source.quotaGuard),
-          action = select(
-            '达到保护阈值时',
-            [
-              ['tag', '仅标记和预警'],
-              ['exclude', '停止受影响订阅分发'],
-            ],
-            guard.action ?? 'tag',
-          ),
-          warn = field(
-            '用量预警阈值（%，可留空）',
-            guard.warnUsedBasisPoints === undefined
-              ? ''
-              : guard.warnUsedBasisPoints / 100,
-            'number',
-          ),
-          max = field(
-            '用量保护阈值（%，可留空）',
-            guard.maxUsedBasisPoints === undefined
-              ? ''
-              : guard.maxUsedBasisPoints / 100,
-            'number',
-          ),
-          remaining = field(
-            '剩余额度低于（GiB，可留空）',
-            guard.minRemainingBytes === undefined
-              ? ''
-              : Number(guard.minRemainingBytes) / 1024 ** 3,
-            'number',
-          ),
-          days = field(
-            '距离到期不足（天，可留空）',
-            guard.minValiditySeconds === undefined
-              ? ''
-              : guard.minValiditySeconds / 86400,
-            'number',
-          );
-        for (const item of [warn, max, remaining, days]) {
-          item.control.min = '0';
-          item.control.step = '0.01';
-        }
-        form(
-          guardPanel,
+function sourceCard(source, index, ordered, addNode) {
+  const card = sourceTile(
+    source,
+    index,
+    ordered,
+    (panel) => {
+      const name = field('来源名称', source.name),
+        prefix = field('节点名称前缀', source.namePrefix ?? ''),
+        fields = [name, prefix];
+      let address, metered, conflictPolicy;
+      if (source.type === 'url') {
+        address = field('订阅 URL（含密钥，请勿公开）', source.url, 'password');
+        metered = check('这是收费机场', source.metered);
+        conflictPolicy = select(
+          '冲突处理',
           [
-            enabled,
-            action,
-            warn,
-            max,
-            remaining,
-            days,
-            el(
-              'p',
-              '只按来源上报数据判断，不是实时计量或硬限额。保护停发不会收回客户端已有节点；未知用量不会冒充已耗尽。',
-              'hint',
-            ),
+            ['', '沿用原有精确去重（兼容）'],
+            ['none', '不处理'],
+            ['ip', 'IP 唯一'],
+            ['ip-port', 'IP＋端口唯一'],
           ],
-          '保存额度策略',
-          () =>
-            command('save-quota-guard', {
-              sourceId: source.id,
-              enabled: enabled.control.checked,
-              guard: {
-                action: action.control.value,
-                ...(warn.control.value !== ''
-                  ? {
-                      warnUsedBasisPoints: Math.round(
-                        Number(warn.control.value) * 100,
-                      ),
-                    }
-                  : {}),
-                ...(max.control.value !== ''
-                  ? {
-                      maxUsedBasisPoints: Math.round(
-                        Number(max.control.value) * 100,
-                      ),
-                    }
-                  : {}),
-                ...(remaining.control.value !== ''
-                  ? {
-                      minRemainingBytes: String(
-                        Math.round(Number(remaining.control.value) * 1024 ** 3),
-                      ),
-                    }
-                  : {}),
-                ...(days.control.value !== ''
-                  ? {
-                      minValiditySeconds: Math.round(
-                        Number(days.control.value) * 86400,
-                      ),
-                    }
-                  : {}),
-              },
-            }),
+          source.conflictPolicy ?? '',
         );
-      },
-    ),
-  );
-  cards.forEach((card, index) => {
-    card.dataset.sourceCard = ordered[index].id;
-    card.dataset.liveKey = ordered[index].id;
-    card._liveVersion = JSON.stringify([
-      ordered[index],
-      ordered.map((source) => source.id),
-    ]);
-    const handle = card.querySelector('[data-drag-source]');
-    if (ordered.length === 1) {
-      handle.remove();
-      return;
-    }
-    handle.draggable = true;
-    handle.title = '拖动排序来源优先级，也可使用上移 / 下移';
-    handle.ondragstart = (event) =>
-      event.dataTransfer.setData(
-        'application/x-subweave-source',
-        ordered[index].id,
+        fields.push(
+          address,
+          metered,
+          conflictPolicy,
+          el(
+            'p',
+            '按来源排序保留先出现的节点。节点页会标记重复项，原始节点不删除，各输出订阅按所选范围去重。IP 指配置中的地址（域名按名称比较，不查询 DNS）；IP 唯一会忽略端口、协议和账号的差别。',
+            'hint',
+          ),
+        );
+      }
+      if (source.type === 'file')
+        panel.append(el('p', '服务器挂载文件：' + source.file, 'hint'));
+      form(panel, fields, '保存来源设置', () =>
+        command('save-source', {
+          sourceId: source.id,
+          name: name.control.value,
+          prefix: prefix.control.value,
+          ...(address
+            ? {
+                url: address.control.value,
+                metered: metered.control.checked,
+                conflictPolicy: conflictPolicy.control.value,
+              }
+            : {}),
+        }),
       );
-    card.ondragover = (event) => {
-      if (event.dataTransfer.types.includes('application/x-subweave-source'))
-        event.preventDefault();
-    };
-    card.ondrop = (event) => {
+      if (defaultLocal()?.id === source.id) {
+        panel.append(
+          el('p', '默认本地分组可以改名、清空节点，不能删除。', 'hint'),
+        );
+        return;
+      }
+      const actions = actionRow(panel);
+      actions.append(
+        button('删除来源', () => {
+          if (
+            confirm(
+              '删除「' +
+                source.name +
+                '」并解除所有编辑引用？已发布内容不会自动变化。请先确认受影响订阅和节点。',
+            )
+          )
+            return command('delete-source', {
+              sourceId: source.id,
+              detach: true,
+            });
+        }),
+      );
+    },
+    (guardPanel) => {
+      const guard = source.quotaGuard ?? {},
+        enabled = check('启用额度策略', !!source.quotaGuard),
+        action = select(
+          '达到保护阈值时',
+          [
+            ['tag', '仅标记和预警'],
+            ['exclude', '停止受影响订阅分发'],
+          ],
+          guard.action ?? 'tag',
+        ),
+        warn = field(
+          '用量预警阈值（%，可留空）',
+          guard.warnUsedBasisPoints === undefined
+            ? ''
+            : guard.warnUsedBasisPoints / 100,
+          'number',
+        ),
+        max = field(
+          '用量保护阈值（%，可留空）',
+          guard.maxUsedBasisPoints === undefined
+            ? ''
+            : guard.maxUsedBasisPoints / 100,
+          'number',
+        ),
+        remaining = field(
+          '剩余额度低于（GiB，可留空）',
+          guard.minRemainingBytes === undefined
+            ? ''
+            : Number(guard.minRemainingBytes) / 1024 ** 3,
+          'number',
+        ),
+        days = field(
+          '距离到期不足（天，可留空）',
+          guard.minValiditySeconds === undefined
+            ? ''
+            : guard.minValiditySeconds / 86400,
+          'number',
+        );
+      for (const item of [warn, max, remaining, days]) {
+        item.control.min = '0';
+        item.control.step = '0.01';
+      }
+      form(
+        guardPanel,
+        [
+          enabled,
+          action,
+          warn,
+          max,
+          remaining,
+          days,
+          el(
+            'p',
+            '只按来源上报数据判断，不是实时计量或硬限额。保护停发不会收回客户端已有节点；未知用量不会冒充已耗尽。',
+            'hint',
+          ),
+        ],
+        '保存额度策略',
+        () =>
+          command('save-quota-guard', {
+            sourceId: source.id,
+            enabled: enabled.control.checked,
+            guard: {
+              action: action.control.value,
+              ...(warn.control.value !== ''
+                ? {
+                    warnUsedBasisPoints: Math.round(
+                      Number(warn.control.value) * 100,
+                    ),
+                  }
+                : {}),
+              ...(max.control.value !== ''
+                ? {
+                    maxUsedBasisPoints: Math.round(
+                      Number(max.control.value) * 100,
+                    ),
+                  }
+                : {}),
+              ...(remaining.control.value !== ''
+                ? {
+                    minRemainingBytes: String(
+                      Math.round(Number(remaining.control.value) * 1024 ** 3),
+                    ),
+                  }
+                : {}),
+              ...(days.control.value !== ''
+                ? {
+                    minValiditySeconds: Math.round(
+                      Number(days.control.value) * 86400,
+                    ),
+                  }
+                : {}),
+            },
+          }),
+      );
+    },
+    addNode,
+  );
+  card.dataset.sourceCard = source.id;
+  card.dataset.liveKey = 'source:' + source.id;
+  card._liveVersion = JSON.stringify([
+    source,
+    defaultLocal()?.id,
+    card.textContent,
+    ordered.map((source) => source.id),
+  ]);
+  const handle = card.querySelector('[data-drag-source]');
+  if (ordered.length === 1) {
+    handle.remove();
+    return card;
+  }
+  handle.draggable = true;
+  handle.title = '拖动排序来源优先级，也可使用上移 / 下移';
+  handle.ondragstart = (event) =>
+    event.dataTransfer.setData(
+      'application/x-subweave-source',
+      ordered[index].id,
+    );
+  card.ondragover = (event) => {
+    if (event.dataTransfer.types.includes('application/x-subweave-source'))
       event.preventDefault();
-      const id = event.dataTransfer.getData('application/x-subweave-source'),
-        ids = ordered.map((item) => item.id),
-        from = ids.indexOf(id);
-      if (from < 0 || from === index) return;
-      ids.splice(from, 1);
-      ids.splice(index, 0, id);
-      run(() => command('source-order', { ids }));
-    };
-  });
-}
-function refreshSourceSummaries() {
-  const host = q('#sources-view');
-  const title = host.querySelector('.page-intro h2');
-  if (title) title.textContent = '节点来源 · ' + doc.sources.length;
-  for (const panel of host.querySelectorAll('[data-source-runtime]'))
-    drawSourceRuntime(panel, panel.dataset.sourceRuntime);
+  };
+  card.ondrop = (event) => {
+    event.preventDefault();
+    const id = event.dataTransfer.getData('application/x-subweave-source'),
+      ids = ordered.map((item) => item.id),
+      from = ids.indexOf(id);
+    if (from < 0 || from === index) return;
+    ids.splice(from, 1);
+    ids.splice(index, 0, id);
+    run(() => command('source-order', { ids }));
+  };
+  return card;
 }
 function drawSourceRuntime(panel, sourceId) {
   panel.replaceChildren();
@@ -1436,6 +1399,13 @@ function drawSourceRuntime(panel, sourceId) {
       usage.append(progress);
     }
     panel.append(usage);
+    if (used !== undefined && Number(u.totalBytes) > 0)
+      panel.append(
+        el(
+          'small',
+          '剩余 ' + bytes(Math.max(0, Number(u.totalBytes) - Number(used))),
+        ),
+      );
     if (u.expiresAt)
       panel.append(
         el('small', '到期时间 ' + new Date(u.expiresAt).toLocaleString()),

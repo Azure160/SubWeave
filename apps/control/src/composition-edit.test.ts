@@ -215,6 +215,14 @@ describe('common configuration and output subscriptions', () => {
   });
   it('explicitly detaches a source from all drafts without widening a fixed subset or removing routing', async () => {
     let document = common();
+    document.sources.push({
+      id: 'personal',
+      name: '默认分组',
+      type: 'inline',
+      managed: 'personal',
+      priority: 110,
+      content: 'proxies: []',
+    });
     const ids = nodeCatalog(template, 'base-nodes').map((node) => node.id);
     const output = addOutputSubscription(document, {
       name: '固定子集',
@@ -272,6 +280,14 @@ describe('common configuration and output subscriptions', () => {
 
   it('refuses to guess how to detach advanced cross-source assignments and leaves the input unchanged', async () => {
     const document = common();
+    document.sources.push({
+      id: 'personal',
+      name: '默认分组',
+      type: 'inline',
+      managed: 'personal',
+      priority: 110,
+      content: 'proxies: []',
+    });
     document.assignmentRules.push({
       id: 'advanced',
       priority: 0,
@@ -537,6 +553,108 @@ describe('common configuration and output subscriptions', () => {
     ).toBe('example.com');
   });
 
+  it('requires confirmation before bringing other dormant local nodes into common configuration', async () => {
+    const document = common();
+    const profile = document.profiles.find((p) => p.common)!;
+    profile.sourceIds = { operation: 'replace', values: [] };
+    const add = {
+      action: 'add-personal-nodes',
+      sourceId: 'base-nodes',
+      nodes: template,
+    };
+    await expect(edit(document, add)).rejects.toThrow('整个分组');
+    const result = await edit(document, { ...add, confirmAttachSource: true });
+    expect(
+      resolveCompositionProfile(result.document, profile.id).sourceIds,
+    ).toContain('base-nodes');
+  });
+  it('creates a separate protected default for old projects with no local sources', async () => {
+    const document = common();
+    document.sources = [];
+    const profile = document.profiles.find((p) => p.common)!;
+    profile.sourceIds = { operation: 'replace', values: [] };
+    const result = await edit(document, {
+      action: 'create-local-source',
+      name: 'other',
+    });
+    expect(result.document.sources).toMatchObject([
+      { type: 'inline', managed: 'personal' },
+      { name: 'other', type: 'inline' },
+    ]);
+    expect(
+      resolveCompositionProfile(result.document, profile.id).sourceIds,
+    ).toEqual(result.document.sources.map((s) => s.id));
+  });
+  it('pins the default local group through reordering and appends only to the selected group', async () => {
+    let document = common();
+    const original = structuredClone(document.sources[0]!);
+    const fixed = addOutputSubscription(document, {
+      name: 'fixed',
+      sourceIds: [original.id],
+      nodeIds: nodeCatalog(template, original.id).map((n) => n.id),
+    });
+    document = (
+      await edit(document, { action: 'create-local-source', name: '备用' })
+    ).document;
+    const extra = document.sources.find((s) => s.name === '备用')!;
+    document = (
+      await edit(document, {
+        action: 'source-order',
+        ids: [extra.id, original.id],
+      })
+    ).document;
+    expect(document.sources[1]).toMatchObject({
+      id: original.id,
+      managed: 'personal',
+    });
+    for (const detach of [true, false])
+      await expect(
+        edit(document, {
+          action: 'delete-source',
+          sourceId: original.id,
+          detach,
+        }),
+      ).rejects.toThrow('默认本地分组不能删除');
+    document = (
+      await edit(document, {
+        action: 'add-personal-nodes',
+        nodes: template,
+        sourceId: extra.id,
+      })
+    ).document;
+    expect(document.sources[1]).toMatchObject({
+      content: original.type === 'inline' ? original.content : '',
+    });
+    expect(
+      resolveCompositionProfile(document, fixed.id).nodeSelection?.sourceIds,
+    ).toEqual([original.id]);
+    const added = document.sources[0]!;
+    if (added.type !== 'inline') throw new Error('expected local');
+    expect(nodeCatalog(added.content, added.id)).toHaveLength(2);
+    document.sources.push({
+      id: 'external',
+      name: '只读',
+      type: 'url',
+      url: 'https://example.org/test',
+      priority: 1,
+    });
+    for (const sourceId of ['external', 'missing', '', null])
+      await expect(
+        edit(document, {
+          action: 'add-personal-nodes',
+          nodes: template,
+          sourceId,
+        }),
+      ).rejects.toThrow('现有本地分组');
+    document = (
+      await edit(document, {
+        action: 'delete-source',
+        sourceId: extra.id,
+        detach: true,
+      })
+    ).document;
+    expect(document.sources.some((s) => s.id === extra.id)).toBe(false);
+  });
   it('stores manually added common nodes in the actual common policy rather than a hidden override', async () => {
     const document = common(),
       groupId = document.policyGroups[0]!.id;
@@ -559,7 +677,11 @@ describe('common configuration and output subscriptions', () => {
     if (source.type !== 'inline') throw new Error('source');
     expect(
       saved.document.policyGroups.find((item) => item.id === groupId)?.nodeIds,
-    ).toContain(nodeCatalog(source.content, source.id)[0]!.id);
+    ).toContain(
+      nodeCatalog(source.content, source.id).find(
+        (node) => node.name === 'manual',
+      )!.id,
+    );
     expect(shared.nodeSelection).toBeUndefined();
   });
   it('preserves resolved content and publication identities during explicit migration', () => {

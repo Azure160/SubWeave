@@ -69,7 +69,7 @@ export const EDIT_CATALOG = {
     ),
     'add-personal-nodes': command(
       '新增本地维护节点，可接收协议链接、YAML 或结构化单节点',
-      'nodes: 内容，或 proxy: Mihomo 节点对象；groupId?: 默认策略 ID',
+      'nodes: 内容，或 proxy: Mihomo 节点对象；sourceId?: 本地来源 ID（省略使用默认分组）；groupId?: 策略组 ID；confirmAttachSource?: 确认重新加入已有节点的分组',
       {
         proxy: {
           name: '本地节点',
