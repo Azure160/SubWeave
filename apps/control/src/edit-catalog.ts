@@ -43,6 +43,15 @@ export const EDIT_CATALOG = {
         digest: '<预览摘要>',
       },
     ),
+    'save-subscription-nodes': command(
+      '一次保存本订阅名称和顺序。仅更新列出的别名，空名称恢复默认，省略顺序则保持原顺序。',
+      'scope=subscription; profileId; names: {nodeId,name}[]; nodeOrder?: 稳定节点 ID 数组，空数组恢复默认',
+      {
+        scope: 'subscription',
+        profileId: '<订阅ID>',
+        names: [{ nodeId: '<节点ID>', name: '主用' }],
+      },
+    ),
     'save-subscription-node-order': command(
       '设置本订阅的发布节点顺序；不改变节点范围，空数组恢复默认',
       'scope=subscription; profileId; nodeOrder: 按顺序排列的稳定节点 ID 数组，未列出的节点追加在末尾',

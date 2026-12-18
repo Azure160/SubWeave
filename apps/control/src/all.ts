@@ -10,7 +10,11 @@ import { join } from 'node:path';
 
 import { createDistributionServer } from '@subweave/cli/server';
 
-import { createControlServer, type ControlServerOptions } from './server.js';
+import {
+  createControlServer,
+  editorAssets,
+  type ControlServerOptions,
+} from './server.js';
 import { closeWithDrain } from './close-with-drain.js';
 
 export interface UnifiedServerOptions {
@@ -123,6 +127,7 @@ export async function createUnifiedServer(
       url.pathname === '/workspace.js' ||
       url.pathname === '/nodes.js' ||
       url.pathname === '/sources.js' ||
+      editorAssets.has(url.pathname) ||
       url.pathname === '/forms.js'
     ) {
       proxy(request, response, controlPort, request.url ?? '/');

@@ -33,6 +33,51 @@ async function edit(
 }
 
 describe('common configuration and output subscriptions', () => {
+  it('atomically saves ordered aliases and retains omitted values', async () => {
+    const doc = common();
+    const profile = doc.profiles.find((p) => !p.common)!;
+    const ids = nodeCatalog(template, 'base-nodes')
+      .map((n) => n.id)
+      .reverse();
+    const args = {
+      action: 'save-subscription-nodes',
+      scope: 'subscription',
+      profileId: profile.id,
+    };
+    const names = ids.map((nodeId, i) => ({
+      nodeId,
+      name: ' alias' + String(i) + ' ',
+    }));
+    const original = JSON.stringify(doc);
+    for (const invalid of [
+      { names: [...names, names[0]] },
+      { names: [...names, { nodeId: 'bad', name: '' }] },
+      { names, nodeOrder: [...ids, ids[0]] },
+    ]) {
+      await expect(
+        edit(doc, { ...args, nodeOrder: ids, ...invalid }),
+      ).rejects.toThrow();
+      expect(JSON.stringify(doc)).toBe(original);
+    }
+    const saved = await edit(doc, { ...args, names, nodeOrder: ids });
+    const next = await edit(saved.document, {
+      ...args,
+      names: [{ nodeId: ids[0], name: '' }],
+    });
+    expect(
+      next.document.profiles.find((p) => p.id === profile.id),
+    ).toMatchObject({
+      nodeOrder: ids,
+      nodeNameOverrides: { [ids[1]!]: 'alias1' },
+    });
+    expect(
+      next.document.profiles.find((p) => p.id === profile.id)
+        ?.nodeNameOverrides?.[ids[0]!],
+    ).toBeUndefined();
+    expect(
+      next.document.profiles.find((p) => p.common)?.nodeNameOverrides,
+    ).toBeUndefined();
+  });
   it('stores and restores a subscription-only name using stable identity and copies overrides independently', async () => {
     let document = common();
     const sourceBefore = JSON.stringify(document.sources);

@@ -404,39 +404,60 @@ export async function editComposition(
       throw new UserActionError('没有可移除的本订阅例外。');
     profile.trafficRuleGroupIds.values =
       profile.trafficRuleGroupIds.values.filter((id) => id !== payload.id);
-  } else if (action === 'save-subscription-node-order') {
-    if (!scope) throw new UserActionError('请在订阅详情设置输出顺序。');
-    const order = projectDocumentSchema.shape.profiles.element.shape.nodeOrder
-      .unwrap()
-      .safeParse(payload.nodeOrder);
-    if (!order.success)
-      throw new UserActionError('请提供不重复的节点 ID 列表，最多 10000 项。');
-    if (order.data.length) profile.nodeOrder = order.data;
-    else delete profile.nodeOrder;
-  } else if (action === 'save-subscription-node-name') {
-    if (!scope) throw new UserActionError('请在订阅详情设置本订阅名称。');
-    const nodeId = required(payload.nodeId, '节点');
-    if (!/^[a-f0-9]{32}$/u.test(nodeId))
-      throw new UserActionError('节点标识无效。');
-    if (typeof payload.name !== 'string' || payload.name.trim().length > 256)
-      throw new UserActionError(
-        '本订阅名称须为不超过 256 字的文本；留空恢复默认。',
-      );
-    const name = payload.name.trim();
-    profile.nodeNameOverrides = { ...profile.nodeNameOverrides };
-    if (name) profile.nodeNameOverrides[nodeId] = name;
-    else
-      profile.nodeNameOverrides = Object.fromEntries(
-        Object.entries(profile.nodeNameOverrides).filter(
-          ([id]) => id !== nodeId,
-        ),
-      );
-    if (!Object.keys(profile.nodeNameOverrides).length)
-      delete profile.nodeNameOverrides;
+  } else if (
+    action === 'save-subscription-nodes' ||
+    action === 'save-subscription-node-order' ||
+    action === 'save-subscription-node-name'
+  ) {
+    if (!scope) throw new UserActionError('请在订阅详情设置名称与排序。');
+    const batch = action === 'save-subscription-nodes';
+    if (
+      action === 'save-subscription-node-order' ||
+      (batch && payload.nodeOrder !== undefined)
+    ) {
+      const order = projectDocumentSchema.shape.profiles.element.shape.nodeOrder
+        .unwrap()
+        .safeParse(payload.nodeOrder);
+      if (!order.success)
+        throw new UserActionError(
+          '请提供不重复的节点 ID 列表，最多 10000 项。',
+        );
+      if (order.data.length) profile.nodeOrder = order.data;
+      else delete profile.nodeOrder;
+    }
+    // Only apply supplied names. Filtered and temporarily missing nodes retain their aliases.
+    if (action !== 'save-subscription-node-order') {
+      const changes = batch ? payload.names : [payload];
+      if (!Array.isArray(changes) || changes.length > 10000)
+        throw new UserActionError('请提供节点改名列表，最多 10000 项。');
+      const seen = new Set<string>();
+      const names = new Map(Object.entries(profile.nodeNameOverrides ?? {}));
+      for (const item of changes as unknown[]) {
+        if (
+          !item ||
+          typeof item !== 'object' ||
+          !('nodeId' in item) ||
+          !('name' in item)
+        )
+          throw new UserActionError('缺少节点或名称。');
+        const nodeId = required(item.nodeId, '节点');
+        if (!/^[a-f0-9]{32}$/u.test(nodeId) || seen.has(nodeId))
+          throw new UserActionError('节点标识无效或重复。');
+        seen.add(nodeId);
+        if (typeof item.name !== 'string' || item.name.trim().length > 256)
+          throw new UserActionError(
+            '本订阅名称须为不超过 256 字的文本；留空恢复默认。',
+          );
+        const name = item.name.trim();
+        if (name) names.set(nodeId, name);
+        else names.delete(nodeId);
+      }
+      if (names.size) profile.nodeNameOverrides = Object.fromEntries(names);
+      else delete profile.nodeNameOverrides;
+    }
     report = {
-      message: name
-        ? '本订阅名称已保存；通用节点和其他订阅不变，确认发布后才影响线上。'
-        : '已恢复跟随默认名称；确认发布后影响线上。',
+      message:
+        '本订阅的名称与顺序已保存。通用节点和其他订阅不变，确认发布后才影响线上。',
     };
   } else if (action === 'save-node-metadata') {
     if (scope) throw new UserActionError('请在通用节点页编辑。');

@@ -741,120 +741,6 @@ export function mountWorkspace(ctx) {
     );
     host.append(f);
   }
-  function ruleEntries(host, group) {
-    const box = el('div'),
-      search = input('查找组内规则'),
-      rows = el('div');
-    box.append(search.wrap, rows);
-    const write = (rule, action, options = {}) =>
-      command(action, {
-        id: group.id,
-        ...(rule ? { ruleId: rule.id } : {}),
-        ...options,
-      });
-    let visible = 25,
-      appliedSearch = '';
-    function draw() {
-      discardFormsWithin(rows);
-      rows.replaceChildren();
-      const query = search.control.value.trim().toLowerCase();
-      const filtered = group.rules
-        .map((rule, index) => [rule, index])
-        .filter(([rule]) => line(rule).toLowerCase().includes(query));
-      rows.append(
-        el(
-          'p',
-          '找到 ' + filtered.length + ' 条规则，序号为实际组内顺序。',
-          'hint',
-        ),
-      );
-      for (const [rule, index] of filtered.slice(0, visible)) {
-        const row = el('details');
-        row.append(el('summary', String(index + 1) + ' · ' + line(rule)));
-        const edit = el('form'),
-          condition = input('规则内容', line(rule));
-        edit.append(condition.wrap);
-        submit(edit, '应用这一条', () =>
-          write(rule, 'save-rule-entry', { rules: condition.control.value }),
-        );
-        if (index > 0)
-          edit.append(
-            button('上移这一条', () =>
-              write(rule, 'move-rule-entry', { delta: -1 }),
-            ),
-          );
-        if (index + 1 < group.rules.length)
-          edit.append(
-            button('下移这一条', () =>
-              write(rule, 'move-rule-entry', { delta: 1 }),
-            ),
-          );
-        edit.append(
-          button('删除这一条', () => {
-            if (confirm('删除这条规则？'))
-              return write(rule, 'delete-rule-entry');
-          }),
-        );
-        row.append(edit);
-        rows.append(row);
-      }
-      if (filtered.length > visible)
-        rows.append(
-          button('再显示 25 条', () => {
-            if (
-              [...pendingForms].some((form) => rows.contains(form)) &&
-              !confirm('放弃当前未应用的单条编辑？')
-            )
-              return;
-            visible += 25;
-            draw();
-          }),
-        );
-    }
-    search.control.onchange = () => {
-      if (
-        ![...pendingForms].some((form) => rows.contains(form)) ||
-        confirm('放弃当前未应用的单条编辑？')
-      ) {
-        appliedSearch = search.control.value;
-        visible = 25;
-        draw();
-      } else search.control.value = appliedSearch;
-    };
-    const add = el('form'),
-      matcher = select(
-        '匹配类型',
-        [
-          'DOMAIN',
-          'DOMAIN-SUFFIX',
-          'DOMAIN-KEYWORD',
-          'IP-CIDR',
-          'IP-CIDR6',
-          'GEOSITE',
-          'GEOIP',
-          'NETWORK',
-          'PROCESS-NAME',
-          'RULE-SET',
-        ].map((id) => [id, id]),
-      ),
-      value = input('匹配条件'),
-      target = select('目标出口', targets().slice(1)),
-      noResolve = check('no-resolve（仅 IP 相关规则）', false);
-    add.append(matcher.wrap, value.wrap, target.wrap, noResolve.wrap);
-    submit(add, '添加一条规则', () =>
-      write(undefined, 'save-rule-entry', {
-        rules: [
-          matcher.control.value,
-          value.control.value,
-          target.control.value,
-          ...(noResolve.control.checked ? ['no-resolve'] : []),
-        ].join(','),
-      }),
-    );
-    draw();
-    box.append(add);
-    host.append(box);
-  }
   function onlineRuleForm(host, group) {
     const source = doc().trafficRuleSources.find(
       (s) => s.id === group?.onlineSourceId,
@@ -1144,7 +1030,7 @@ export function mountWorkspace(ctx) {
       note(a, '旧式自有规则先于下列规则组。完整生效顺序可在预览中核对。');
     if (r.trafficRuleSourceIds.length)
       note(a, '旧式独立名单按兼容规则插入；建议逐步迁入命名规则组。');
-    for (const group of [
+    const listedGroups = [
       ...ordered
         .map((id) => doc().trafficRuleGroups.find((g) => g.id === id))
         .filter(Boolean),
@@ -1157,7 +1043,21 @@ export function mountWorkspace(ctx) {
                 g.ownerProfileId === profile() ||
                 (!g.ownerProfileId && !privatelyUsed.has(g.id))),
           )),
-    ]) {
+    ];
+    const editable = listedGroups.filter(
+      (g) => !g.onlineSourceId && !g.sourceIds.length,
+    );
+    if (ordered.length > 1 && ctx.openOrder) {
+      const orderButton = button('调整组顺序', () =>
+        ctx.openOrder(
+          a,
+          listedGroups.filter((g) => ordered.includes(g.id)),
+          !!r.routingPlan,
+        ),
+      );
+      a.append(orderButton);
+    }
+    for (const group of listedGroups) {
       const active = ordered.includes(group.id) && group.enabled;
       const card = el('div', undefined, 'material-card');
       card.append(
@@ -1299,51 +1199,53 @@ export function mountWorkspace(ctx) {
         };
         card.append(d);
       } else if (!group.sourceIds.length && !group.onlineSourceId) {
-        const d = el('details');
-        d.append(el('summary', '展开规则 / 编辑'));
-        let drawn = false;
-        d.ontoggle = async () => {
-          if (d.open && !drawn) {
-            if (!group.rules) {
-              await ctx.run(() => ctx.loadRules(group));
-              if (!group.rules) {
-                d.open = false;
-                return;
-              }
-              if (!d.isConnected || !d.open || drawn) return;
-            }
-            drawn = true;
-            ruleEntries(d, group);
-            const bulk = el('details');
-            bulk.append(el('summary', '批量编辑或改名'));
-            let bulkDrawn = false;
-            bulk.ontoggle = () => {
-              if (bulk.open && !bulkDrawn) {
-                bulkDrawn = true;
-                ruleForm(bulk, group);
-              }
-            };
-            d.append(bulk);
-            if (ordered.includes(group.id) && group.rules.length > 1) {
-              const split = el('form'),
-                after = input('在第几条规则后拆分', '', 'number'),
-                name = input('拆出规则组名称', group.name + ' · 后半段');
-              after.control.min = '1';
-              after.control.max = String(group.rules.length - 1);
-              after.control.required = true;
-              split.append(after.wrap, name.wrap);
-              submit(split, '拆成两个相邻规则组', () =>
-                command('split-rule-group', {
-                  id: group.id,
-                  after: Number(after.control.value),
-                  name: name.control.value,
-                }),
-              );
-              d.append(split);
-            }
+        if (ctx.openRules) {
+          const edit = button('编辑规则', async () => {
+            if (!group.rules) await ctx.loadRules(group);
+            if (!card.isConnected || !group.rules) return;
+            await ctx.openRules({
+              group,
+              choices: editable,
+              load: ctx.loadRules,
+              targets: groupOptions(),
+              common: currentVersion().common,
+            });
+          });
+          edit.className = '';
+          tools.prepend(edit);
+        }
+        const extra = el('details');
+        extra.append(el('summary', '导入 YAML / 拆分规则组'));
+        let loaded = false;
+        extra.ontoggle = async () => {
+          if (!extra.open || loaded) return;
+          if (!group.rules) await ctx.run(() => ctx.loadRules(group));
+          if (!group.rules) {
+            extra.open = false;
+            return;
+          }
+          if (!extra.isConnected || !extra.open || loaded) return;
+          loaded = true;
+          ruleForm(extra, group);
+          if (ordered.includes(group.id) && group.rules.length > 1) {
+            const split = el('form'),
+              after = input('在第几条规则后拆分', '', 'number'),
+              name = input('拆出规则组名称', group.name + ' · 后半段');
+            after.control.min = '1';
+            after.control.max = String(group.rules.length - 1);
+            after.control.required = true;
+            split.append(after.wrap, name.wrap);
+            submit(split, '拆成两个相邻规则组', () =>
+              command('split-rule-group', {
+                id: group.id,
+                after: Number(after.control.value),
+                name: name.control.value,
+              }),
+            );
+            extra.append(split);
           }
         };
-        card.append(d);
+        card.append(extra);
       } else
         note(
           card,
@@ -1404,6 +1306,15 @@ export function mountWorkspace(ctx) {
       '添加自定义覆盖规则',
       '按组整理例外，不需要改动上千条基础规则。组内不允许 MATCH。',
     );
+    if (ctx.openRules)
+      add.append(
+        button('新建规则组', () =>
+          ctx.openRules({
+            targets: groupOptions(),
+            common: currentVersion().common,
+          }),
+        ),
+      );
     const addDetails = el('details');
     addDetails.append(el('summary', '添加一组规则'));
     let addDrawn = false;

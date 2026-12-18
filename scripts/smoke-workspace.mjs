@@ -33,7 +33,16 @@ async function api(path, body, headers = {}) {
   assert.ok(response.ok, `${path}: HTTP ${response.status}`);
   return { response, value: await response.json() };
 }
-for (const path of ['/app.js', '/forms.js', '/workspace.js', '/app.css'])
+for (const path of [
+  '/app.js',
+  '/forms.js',
+  '/workspace.js',
+  '/app.css',
+  '/names.js',
+  '/rules.js',
+  '/code-editor.js',
+  '/editors.css',
+])
   assert.equal((await fetch(new URL(path, origin))).status, 200);
 const imported = await api('/api/workspace/transform', {
   action: 'import-base',

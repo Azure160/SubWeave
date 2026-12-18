@@ -69,7 +69,7 @@ let token = '',
 const previews = new Map();
 const subscriptionNameViews = new Map();
 const dirtyForms = new Set();
-let eventForm;
+let eventForm, activeEditor;
 let readController,
   nextRoute,
   statusTimer,
@@ -337,6 +337,7 @@ for (const type of ['input', 'change'])
   document.addEventListener(
     type,
     (event) => {
+      if (event.target.closest?.('.sw-editor')) return;
       const form = event.target.closest?.('form');
       if (form) {
         dirtyForms.add(form);
@@ -517,6 +518,8 @@ async function api(path, options = {}, cancellable = false) {
 async function run(work) {
   if (busy) return;
   busy = true;
+  const editing = activeEditor?.root;
+  if (editing) editing.inert = true;
   operationStatus('正在读取数据…');
   const controls = [
     ...document.querySelectorAll('button,input,select,textarea'),
@@ -536,11 +539,13 @@ async function run(work) {
       );
   } finally {
     busy = false;
+    if (editing) editing.inert = false;
     operationStatus('');
     eventForm = undefined;
     controls.forEach((node) => {
       if (node.isConnected) node.disabled = false;
     });
+    activeEditor?.refresh?.();
     if (nextRoute) {
       const target = nextRoute;
       nextRoute = undefined;
@@ -737,22 +742,7 @@ async function command(action, options = {}) {
   )
     location.hash = 'subscriptions/' + result.data.selectedProfileId;
   if (action === 'delete-subscription') location.hash = 'subscriptions';
-  const aliasScroll = [
-    'save-subscription-node-name',
-    'save-subscription-node-order',
-  ].includes(action)
-    ? window.scrollY
-    : undefined;
   render();
-  if (aliasScroll !== undefined) {
-    const panel = q(
-      action === 'save-subscription-node-order'
-        ? '[data-subscription-order]'
-        : '[data-subscription-names]',
-    );
-    if (panel) panel.open = true;
-    window.scrollTo(0, aliasScroll);
-  }
   notify(
     result.data.report?.message ??
       '已保存。在线订阅保持不变，确认更新后才生效。',
@@ -807,6 +797,15 @@ function mountEditors() {
       path === '/api/workspace/transform'
         ? api(path, { ...options, headers: { 'if-match': etag } }, true)
         : api(path, options),
+    openRules,
+    openOrder: async (host, groups, independent) => {
+      editorStyle();
+      const { orderDialog } = await import('/rules.js');
+      if (!host.isConnected) return;
+      orderDialog(host, groups, independent, (ids) =>
+        run(() => command('order-rule-groups', { ids })),
+      );
+    },
     loadRules: async (group) => {
       const { data, response } = await api(
         '/api/console-state?view=group&group=' + encodeURIComponent(group.id),
@@ -902,6 +901,7 @@ function navigation(page, id) {
 }
 function render() {
   if (!doc && !overview) return;
+  disposeEditor();
   if (routeHash !== location.hash) q('#notification').hidden = true;
   q('#workspace aside').classList.remove('menu-open');
   q('#nav-toggle').setAttribute('aria-expanded', 'false');
@@ -1819,13 +1819,28 @@ function subscriptionDetail(profile, section) {
     const panel = article(host, selected[1], selected[2]);
     if (section === 'range') selectionForm(panel, profile);
     if (section === 'names') {
-      const names = details(panel, '节点在本订阅中的名称', (panel) =>
-        subscriptionNames(panel, profile.id),
-      );
-      names.dataset.subscriptionNames = profile.id;
-      details(panel, '发布节点顺序', (panel) =>
-        subscriptionOrder(panel, profile),
-      ).dataset.subscriptionOrder = profile.id;
+      const root = el('div', undefined, 'sw-editor');
+      panel.append(root);
+      const view = subscriptionNameViews.get(profile.id) ?? {};
+      subscriptionNameViews.set(profile.id, view);
+      const ctx = editorContext(root);
+      root.textContent = '正在加载节点列表…';
+      editorStyle();
+      import('/names.js')
+        .then(({ mountNames }) => {
+          if (ctx !== activeEditor) return;
+          root.replaceChildren();
+          const nodes = allNodes();
+          const includedIds = new Set(
+            nodes.filter((n) => included(profile, n)).map((n) => n.id),
+          );
+          const sources = new Map(doc.sources.map((s) => [s.id, s.name]));
+          mountNames(ctx, profile, nodes, includedIds, sources, view);
+        })
+        .catch(() => {
+          if (ctx === activeEditor)
+            root.textContent = '节点编辑器加载失败，请刷新后重试。';
+        });
     }
     if (section === 'routing') routeDifferences(panel, profile);
     if (section === 'formats') {
@@ -2026,254 +2041,89 @@ function subscriptionDetail(profile, section) {
 function routedGroupCount(profile) {
   return resolved[profile.id]?.policyGroupIds.length ?? 0;
 }
-function subscriptionNames(host, profileId) {
-  const view = subscriptionNameViews.get(profileId) ?? { query: '', limit: 40 };
-  subscriptionNameViews.set(profileId, view);
-  const hint = el(
-    'p',
-    '默认跟随通用名称及现有命名规则。这里只覆盖本订阅的输出名称，不改变去重、节点选择或策略匹配；重名处理及最终启用状态以预览为准。',
-    'hint',
-  );
-  const search = field('搜索本订阅节点名称', view.query);
-  const list = el('div');
-  host.append(hint, search.wrap, list);
-  let limit = view.limit;
-  const draw = () => {
-    if ([...dirtyForms].some((form) => list.contains(form))) {
-      notify('请先保存或取消节点名称输入，再切换搜索或分页。', true);
-      return;
-    }
-    const profile = doc.profiles.find((item) => item.id === profileId);
-    if (!profile) return;
-    list.replaceChildren();
-    const all = allNodes(),
-      byId = new Map(all.map((node) => [node.id, node]));
-    const rows = all.filter((node) => included(profile, node));
-    for (const id of Object.keys(profile.nodeNameOverrides ?? {}))
-      if (!rows.some((node) => node.id === id))
-        rows.push(
-          byId.get(id) ?? {
-            id,
-            label: '暂不可用节点 · ' + id.slice(0, 8),
-            unavailable: true,
-          },
-        );
-    const filtered = rows.filter((node) =>
-      [node.label, profile.nodeNameOverrides?.[node.id], node.id]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(search.control.value.trim().toLowerCase()),
-    );
-    list.append(
-      el(
-        'p',
-        '显示 ' +
-          Math.min(limit, filtered.length) +
-          ' / ' +
-          filtered.length +
-          ' 个候选或已覆盖节点。',
-        'hint',
-      ),
-    );
-    for (const node of filtered.slice(0, limit)) {
-      const row = el('div', undefined, 'node-row subscription-node-name');
-      row.dataset.nodeId = node.id;
-      row.append(
-        el('h4', node.label),
-        el('p', '通用名称：' + node.label, 'hint'),
-      );
-      if (node.unavailable)
-        row.append(
-          el(
-            'p',
-            '节点暂不可用，覆盖记录仍保留；不会绑定到同名的其他节点。可清空恢复默认。',
-            'notice warning',
-          ),
-        );
-      else if (!included(profile, node))
-        row.append(
-          el('p', '此节点暂不在本订阅范围，保留覆盖不会扩大授权。', 'hint'),
-        );
-      const name = field(
-        '本订阅名称（留空跟随默认）',
-        profile.nodeNameOverrides?.[node.id] ?? '',
-      );
-      name.control.maxLength = 256;
-      form(row, [name], '保存本订阅名称', () =>
-        command('save-subscription-node-name', {
-          nodeId: node.id,
-          name: name.control.value,
-        }),
-      );
-      actionRow(row).append(
-        button('恢复默认名称', () =>
-          command('save-subscription-node-name', { nodeId: node.id, name: '' }),
-        ),
-      );
-      list.append(row);
-    }
-    if (filtered.length > limit)
-      list.append(
-        button('再显示 40 个名称', () => {
-          limit += 40;
-          view.limit = limit;
-          draw();
-        }),
-      );
-  };
-  search.control.onchange = () => {
-    if ([...dirtyForms].some((form) => list.contains(form))) {
-      search.control.value = view.query;
-      notify('请先保存或取消名称输入，再切换搜索。', true);
-      return;
-    }
-    view.query = search.control.value;
-    limit = 40;
-    view.limit = limit;
-    draw();
-  };
-  draw();
+
+function editorStyle() {
+  if (document.querySelector('link[href="/editors.css"]')) return;
+  const style = el('link');
+  style.rel = 'stylesheet';
+  style.href = '/editors.css';
+  document.head.append(style);
 }
-function subscriptionOrder(host, profile) {
-  const candidates = new Map(
-    allNodes()
-      .filter((n) => included(profile, n))
-      .map((n) => [n.id, n]),
-  );
-  const defaults = [...candidates.keys()].sort((a, b) =>
-    a.localeCompare(b, 'en'),
-  );
-  const saved = profile.nodeOrder ?? [];
-  const ordered = [...new Set([...saved, ...defaults])].filter((id) =>
-    candidates.has(id),
-  );
-  const list = el('div', undefined, 'node-order-list');
-  const note = el('p', undefined, 'hint');
-  const reset = el('button', '恢复默认顺序', 'secondary');
-  reset.type = 'button';
-  const fields = [
-    el(
-      'p',
-      '拖动节点或用箭头调整。保存后请预览并确认发布。新节点排在末尾；去重、排除后的实际顺序以预览为准。',
-      'hint',
-    ),
-    note,
-    list,
-    reset,
-  ];
-  let order = [...ordered],
-    custom = !!saved.length,
-    dragged;
-  const f = form(host, fields, '保存节点顺序', () =>
-    command('save-subscription-node-order', {
-      nodeOrder: custom
-        ? [...order, ...saved.filter((id) => !candidates.has(id))]
-        : [],
-    }),
-  );
-  const sources = new Map(doc.sources.map((s) => [s.id, s.name]));
-  const mark = () => f.dispatchEvent(new Event('change', { bubbles: true }));
-  const refresh = () => {
-    note.textContent =
-      (custom ? '自定义顺序' : '默认顺序') +
-      ' · ' +
-      order.length +
-      ' 个候选节点';
-    reset.disabled = !custom;
-    Array.from(list.children).forEach((row, index) => {
-      row.querySelector('span').textContent = String(index + 1);
-      const buttons = row.querySelectorAll('button');
-      buttons[0].disabled = buttons[1].disabled = index === 0;
-      buttons[2].disabled = index === order.length - 1;
-    });
-  };
-  const move = (from, to) => {
-    if (busy || from < 0 || to < 0 || to >= order.length || from === to) return;
-    const row = list.children[from],
-      target = list.children[to];
-    order.splice(to, 0, ...order.splice(from, 1));
-    list.insertBefore(row, from < to ? target.nextSibling : target);
-    custom = true;
-    refresh();
-    mark();
-    row.scrollIntoView({ block: 'nearest' });
-  };
-  const draw = () => {
-    list.replaceChildren();
-    for (const id of order) {
-      const n = candidates.get(id),
-        label = profile.nodeNameOverrides?.[id] ?? n.label;
-      const row = el('div', undefined, 'node-order-row');
-      row.dataset.orderId = id;
-      row.draggable = true;
-      const title = el('div');
-      title.append(
-        el('strong', label),
-        el(
-          'small',
-          (sources.get(n.sourceId) ?? n.sourceId) +
-            ' · ' +
-            n.server +
-            ':' +
-            n.port,
-        ),
-      );
-      row.append(el('span'), title);
-      for (const [icon, name, delta] of [
-        ['⇈', '置顶', 0],
-        ['↑', '上移', -1],
-        ['↓', '下移', 1],
-      ]) {
-        const b = el('button', icon, 'secondary');
-        b.type = 'button';
-        b.title = name;
-        b.setAttribute('aria-label', name + ' ' + label);
-        b.onclick = () => {
-          const i = order.indexOf(id);
-          move(i, delta ? i + delta : 0);
-        };
-        row.append(b);
-      }
-      row.ondragstart = (e) => {
-        dragged = id;
-        e.dataTransfer.setData('text/plain', id);
-      };
-      row.ondragover = (e) => {
-        if (dragged) {
-          e.preventDefault();
-          row.classList.add('drop-target');
+function disposeEditor() {
+  if (!activeEditor) return;
+  const old = activeEditor;
+  activeEditor = undefined;
+  dirtyForms.delete(old.root);
+  old.destroy?.();
+  old.root.remove();
+}
+function editorContext(root) {
+  const ctx = {
+    root,
+    notify,
+    active: () => activeEditor === ctx,
+    dirty(value) {
+      if (activeEditor !== ctx) return;
+      if (value) dirtyForms.add(root);
+      else dirtyForms.delete(root);
+      markPending(value);
+    },
+    save(action, options) {
+      if (activeEditor !== ctx) return;
+      return run(async () => {
+        eventForm = root;
+        try {
+          await command(action, options);
+        } catch (e) {
+          if (activeEditor === ctx) ctx.error?.(e.message);
+          throw e;
         }
-      };
-      row.ondragleave = () => row.classList.remove('drop-target');
-      row.ondragend = () => {
-        dragged = undefined;
-        list
-          .querySelectorAll('.drop-target')
-          .forEach((r) => r.classList.remove('drop-target'));
-      };
-      row.ondrop = (e) => {
-        e.preventDefault();
-        row.classList.remove('drop-target');
-        move(order.indexOf(dragged), order.indexOf(id));
-        dragged = undefined;
-      };
-      list.append(row);
-    }
-    refresh();
+      });
+    },
   };
-  reset.onclick = () => {
-    order = [...defaults];
-    custom = false;
-    draw();
-    mark();
+  activeEditor = ctx;
+  return ctx;
+}
+async function openRules(options) {
+  const page = q('[data-page]:not([hidden])');
+  if (!page || activeEditor) return;
+  const pos = window.scrollY;
+  editorStyle();
+  const { mountRules } = await import('/rules.js');
+  if (!page.isConnected || page.hidden || activeEditor) return;
+  const root = el('article', undefined, 'sw-editor');
+  page.hidden = true;
+  page.after(root);
+  const ctx = editorContext(root);
+  ctx.switchGroup = (group) =>
+    run(async () => {
+      if (
+        dirtyForms.has(root) &&
+        !confirm('切换规则组会放弃未保存的修改，确定切换？')
+      )
+        return;
+      if (!group.rules) await options.load(group);
+      if (!group.rules || !ctx.active()) return;
+      ctx.destroy?.();
+      root.replaceChildren();
+      mountRules(ctx, { ...options, group });
+    });
+  ctx.close = () => {
+    if (dirtyForms.has(root) && !confirm('放弃这个规则组尚未保存的修改？'))
+      return;
+    disposeEditor();
+    page.hidden = false;
+    markPending(false);
+    window.scrollTo(0, pos);
   };
-  f.querySelector('.form-actions .secondary').addEventListener('click', () => {
-    order = [...ordered];
-    custom = !!saved.length;
-    draw();
-  });
-  draw();
+  try {
+    mountRules(ctx, options);
+    window.scrollTo(0, 0);
+  } catch (e) {
+    disposeEditor();
+    page.hidden = false;
+    throw e;
+  }
 }
 function selectionForm(host, profile) {
   const r = resolved[profile.id],
@@ -2416,43 +2266,25 @@ function routeDifferences(host, profile) {
       : []) {
       const group = doc.trafficRuleGroups.find((item) => item.id === id);
       if (group) {
-        panel.append(
-          el('p', group.name + ' · ' + group.rules.length + ' 条'),
+        panel.append(el('p', group.name + ' · ' + group.rules.length + ' 条'));
+        actionRow(panel).append(
+          button('编辑这组例外', () => editException(group)),
           button('移除这组例外', () => command('remove-exception', { id })),
         );
-        details(panel, '编辑这组例外：' + group.name, (host) => {
-          const name = field('例外组名称', group.name),
-            rules = field(
-              '例外组规则（按顺序，每行一条）',
-              group.rules
-                .map((rule) =>
-                  [
-                    rule.matcher,
-                    ...(rule.matcher === 'MATCH' ? [] : [rule.value]),
-                    rule.targetBuiltIn ||
-                      profile.policyGroupOverrides?.find(
-                        (item) => item.id === rule.targetGroupId,
-                      )?.name ||
-                      doc.policyGroups.find(
-                        (item) => item.id === rule.targetGroupId,
-                      )?.name ||
-                      rule.targetGroupId,
-                    ...(rule.noResolve ? ['no-resolve'] : []),
-                  ].join(','),
-                )
-                .join('\n'),
-              'textarea',
-            );
-          form(host, [name, rules], '保存这组例外', () =>
-            command('save-exceptions', {
-              id,
-              name: name.control.value,
-              rules: rules.control.value,
-            }),
-          );
-        });
       }
     }
+    function editException(group) {
+      const targets = resolution(profile.id).policyGroupIds.map((id) => [
+        id,
+        profile.policyGroupOverrides?.find((p) => p.id === id)?.name ??
+          doc.policyGroups.find((p) => p.id === id)?.name ??
+          id,
+      ]);
+      return openRules({ exception: true, group, targets });
+    }
+    actionRow(panel).append(
+      button('在编辑器中新建例外', () => editException()),
+    );
     const raw = field('本订阅例外规则（每行一条）', '', 'textarea');
     form(panel, [raw], '添加本订阅例外', () =>
       command('save-exceptions', { rules: raw.control.value }),
