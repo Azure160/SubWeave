@@ -1,3 +1,4 @@
+export { validClientProvider, type ClientProvider } from './client-provider.js';
 export {
   compileProject,
   type CompilationExplain,

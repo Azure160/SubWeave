@@ -5,6 +5,7 @@ await build({
   entryPoints: [
     'browser/names.mjs',
     'browser/rules.mjs',
+    'browser/rule-import.mjs',
     'browser/code-editor.mjs',
     'browser/editors.css',
   ],

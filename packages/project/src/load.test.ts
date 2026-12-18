@@ -87,6 +87,63 @@ describe('loadLocalProject', () => {
       compileProject({ ...result.value.compileInput, profileId: 'default' }).ok,
     ).toBe(true);
   });
+  it('renders client lists in group order without fetching, including a local exit and a disabled list', async () => {
+    const path = join(await projectDirectory(), 'subweave.yaml');
+    const input =
+      validProject.replace(
+        '    name: Default',
+        '    name: Default\n    trafficRuleGroupIds: {operation: replace, values: [public, local, off, net]}',
+      ) +
+      `
+trafficRuleGroups:
+  - id: public
+    name: Public
+    origin: template
+    clientProvider: {url: https://rules.example.org/a.yaml, behavior: classical, format: yaml, targetGroupId: main, confirmPublicUrl: true}
+  - id: local
+    name: Local
+    origin: custom
+    rules: [{id: sample, matcher: DOMAIN, value: foo.example.org, targetBuiltIn: DIRECT}]
+  - id: off
+    name: Disabled
+    enabled: false
+    origin: template
+    clientProvider: {url: https://rules.example.org/off.txt, behavior: domain, format: text, targetGroupId: main, confirmPublicUrl: true}
+  - id: net
+    name: Net
+    origin: template
+    clientProvider: {url: https://rules.example.org/n.mrs, behavior: ipcidr, format: mrs, targetBuiltIn: REJECT, interval: 7200, confirmPublicUrl: true}
+`;
+    await writeFile(path, input);
+    const result = await loadLocalProject(path, {
+      loadRemoteSource: () => {
+        throw new Error('unexpected download');
+      },
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+    const compiled = compileProject({
+      ...result.value.compileInput,
+      profileId: 'default',
+    });
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
+    const { config, content } = compiled.value.artifact;
+    expect(config.rules).toEqual([
+      'DOMAIN,foo.example.org,DIRECT',
+      'RULE-SET,sw-public,Main',
+      'RULE-SET,sw-net,REJECT',
+      'MATCH,Main',
+    ]);
+    expect(config['rule-providers']).toMatchObject({
+      'sw-public': {
+        type: 'http',
+        behavior: 'classical',
+        format: 'yaml',
+        interval: 86400,
+      },
+      'sw-net': { behavior: 'ipcidr', format: 'mrs', interval: 7200 },
+    });
+    expect(content).not.toMatch(/off.txt|confirmPublicUrl/);
+  });
   it('strictly validates and loads local input files', async () => {
     const directory = await projectDirectory();
     const project = join(directory, 'subweave.yaml');

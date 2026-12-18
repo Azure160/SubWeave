@@ -1,3 +1,4 @@
+import { RuleIndex } from '../src/rule-index.ts';
 export const matchers = [
   'DOMAIN',
   'DOMAIN-SUFFIX',
@@ -103,9 +104,7 @@ export function lineError(fields, targets) {
 }
 export function diagnose(lines, targets) {
   const issues = [],
-    seen = new Map(),
-    suffixes = new Map(),
-    nets = new Map();
+    index = new RuleIndex();
   let count = 0;
   for (const [i, raw] of lines.entries()) {
     const s = raw.trim();
@@ -118,47 +117,16 @@ export function diagnose(lines, targets) {
       issues.push({ i, severity: 'error', message: error });
       continue;
     }
-    const domain = m === 'DOMAIN' || m === 'DOMAIN-SUFFIX',
-      val = domain ? v.toLowerCase() : v;
-    const key = [m, val, opt].join(','),
-      first = seen.get(key);
-    let covered = first?.i;
-    if (domain) {
-      let parent = val;
-      while (parent) {
-        if (suffixes.has(parent)) {
-          covered ??= suffixes.get(parent);
-          break;
-        }
-        const dot = parent.indexOf('.');
-        if (dot < 0) break;
-        parent = parent.slice(dot + 1);
-      }
-      if (m === 'DOMAIN-SUFFIX' && !suffixes.has(val)) suffixes.set(val, i);
-    }
-    if (m === 'IP-CIDR') {
-      const [ip, prefix] = v.split('/'),
-        num = ip.split('.').reduce((a, b) => a * 256 + Number(b), 0);
-      const net = (n) =>
-        n + ':' + Math.floor(num / 2 ** (32 - n)) + ':' + (opt ?? '');
-      for (let n = 0; n <= Number(prefix); n++) {
-        const found = nets.get(net(n));
-        if (found !== undefined) {
-          covered ??= found;
-          break;
-        }
-      }
-      if (covered === undefined) nets.set(net(Number(prefix)), i);
-    }
-    if (first === undefined) seen.set(key, { i, target: targets.get(t) });
-    if (covered !== undefined)
+    const previous = index.add(i, m, v, targets.get(t), opt === 'no-resolve');
+    if (previous)
       issues.push({
         i,
         severity: 'warning',
-        message:
-          first?.target === targets.get(t)
-            ? '与第 ' + (covered + 1) + ' 行重复'
-            : '可能被第 ' + (covered + 1) + ' 行覆盖，请核对优先级',
+        message: previous.duplicate
+          ? '与第 ' + (previous.index + 1) + ' 行重复'
+          : previous.both
+            ? '前面的 TCP 和 UDP 规则可能已覆盖此行'
+            : '可能被第 ' + (previous.index + 1) + ' 行覆盖，请核对优先级',
       });
   }
   return { issues, count };

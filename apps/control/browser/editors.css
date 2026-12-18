@@ -618,3 +618,79 @@
 .sw-group-row button {
   margin: 0;
 }
+
+.sw-dialog.sw-audit {
+  width: min(640px, 94vw);
+  max-height: 85dvh;
+  border: 1px solid #d7e4e3;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 14px 60px #11333232;
+  overflow-wrap: anywhere;
+}
+.sw-dialog.sw-audit::backdrop {
+  background: #12313245;
+}
+.sw-audit-heading,
+.sw-audit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sw-audit-heading h3 {
+  margin: 0;
+}
+.sw-audit-heading {
+  margin-bottom: 12px;
+}
+.sw-audit-list {
+  display: grid;
+  gap: 8px;
+  max-height: 51dvh;
+  overflow: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sw-audit-row,
+.sw-audit-note,
+.sw-audit-good {
+  font-size: 14px;
+  line-height: 1.6;
+  border-radius: 10px;
+  padding: 12px;
+}
+.sw-audit-row button {
+  white-space: nowrap;
+}
+.sw-audit-note {
+  background: #eff5f5;
+  color: #44616a;
+}
+.sw-audit-good {
+  background: #e4f5f0;
+  color: #006d61;
+}
+.sw-audit-error {
+  background: #ffebe7;
+  color: #913631;
+}
+.sw-audit-warning {
+  background: #fff6da;
+  color: #76520e;
+}
+@media (max-width: 500px) {
+  .sw-dialog.sw-audit {
+    padding: 14px;
+  }
+}
+
+.sw-import-sample {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow: auto;
+  background: #f1f6f6;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 0;
+}

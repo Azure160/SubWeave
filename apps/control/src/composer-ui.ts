@@ -1007,6 +1007,7 @@ function render() {
         editors();
         const back = el('div', undefined, 'flow-back');
         back.append(button('← 返回订阅详情', () => backToOutput(id)));
+        if (section === 'rules') back.append(auditButton());
         host.prepend(back);
         q('#page-title').textContent = profile.name + ' · ' + titles[section];
         return;
@@ -1018,6 +1019,11 @@ function render() {
     editorSection = page;
     mountEditors();
     editors();
+    if (page === 'rules') {
+      const actions = el('div', undefined, 'flow-back');
+      actions.append(auditButton());
+      q('#rules-view').prepend(actions);
+    }
   } else if (page === 'sources') sourcesPage();
   else if (page === 'subscriptions')
     activeProfile !== doc.commonProfileId
@@ -2086,6 +2092,38 @@ function editorContext(root) {
   activeEditor = ctx;
   return ctx;
 }
+function checkRouting(draft = {}, locate) {
+  const start = activeProfile,
+    currentEditor = activeEditor;
+  return run(async () => {
+    editorStyle();
+    const { showRouteAudit } = await import('/rules.js');
+    const { data, response } = await api(
+      '/api/composition',
+      {
+        method: 'POST',
+        headers: { 'if-match': etag },
+        body: JSON.stringify({
+          action: 'audit-routing',
+          profileId: start,
+          ...draft,
+        }),
+      },
+      true,
+    );
+    if (start !== activeProfile || currentEditor !== activeEditor || nextRoute)
+      return;
+    if (response.headers.get('etag') !== etag)
+      throw new Error('配置有变化，请刷新后重新检查。');
+    showRouteAudit(data, locate);
+  });
+}
+function auditButton() {
+  const b = el('button', '检查整条路由', 'secondary');
+  b.type = 'button';
+  b.onclick = () => checkRouting();
+  return b;
+}
 async function openRules(options) {
   const page = q('[data-page]:not([hidden])');
   if (!page || activeEditor) return;
@@ -2097,6 +2135,7 @@ async function openRules(options) {
   page.hidden = true;
   page.after(root);
   const ctx = editorContext(root);
+  ctx.audit = checkRouting;
   ctx.switchGroup = (group) =>
     run(async () => {
       if (
@@ -2258,7 +2297,7 @@ function routeDifferences(host, profile) {
     return;
   }
   panel = el('div', undefined, 'routing-differences');
-  panel.append(el('h3', '本订阅路由差异'));
+  panel.append(el('h3', '本订阅路由差异'), auditButton());
   if (!profile.routingPlanId) {
     panel.append(
       el('p', '例外规则在通用规则之前匹配；通用规则之后仍可更新。', 'hint'),

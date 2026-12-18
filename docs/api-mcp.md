@@ -29,3 +29,26 @@
 永久删除使用 `delete-subscription`，需要 write 和 publish。先向用户确认订阅名称，再传入 `scope: subscription`、`profileId` 和 `confirmStopped: true`。服务会同时停止分发、删除所有链接及发布版本。临时暂停请使用停发，不要删除。
 
 部署、恢复备份和恢复登录需要主机权限，见[部署指南](single-host.md)。
+
+## 在线分流规则
+
+在「分流规则 → 接入在线域名 / IP / 规则方案」选择更新方式。通用配置由订阅继承；只想修改一份订阅时，先将其路由设为独立。规则组按顺序匹配，确认发布后生效。
+
+- 服务端同步（默认）：先用 `inspect-online-rules` 预览，再用 `save-online-rules` 提交相同选择及摘要 `digest`。选 `auto` 自动刷新，或 `review` 固定快照直至下次确认。完整 YAML 按上游出口筛选，再映射到本地出口。
+- 客户端同步：不预览，直接用 `save-online-rules`。每组输出一条 `RULE-SET` 和一个受控的 [Mihomo 清单](https://wiki.metacubex.one/config/rule-providers/)。服务端不读取内容，不能检查清单内部冲突。仅选择可信的公开 HTTPS 地址，不使用凭据、端口、查询参数或私有路径。所有接收者都能看到完整地址，客户端直接访问上游，可能暴露其 IP；地址检查不能保证 DNS 和重定向安全。必须先获得用户确认。
+
+```json
+{
+  "action": "save-online-rules",
+  "mode": "client",
+  "name": "公开域名",
+  "url": "https://rules.example.org/domains.yaml",
+  "behavior": "domain",
+  "format": "yaml",
+  "interval": 86400,
+  "target": "DIRECT",
+  "confirmPublicUrl": true
+}
+```
+
+示例地址需替换。编辑传规则组 `id`。出口为本地策略组 ID 或内置出口。类型支持 domain、ipcidr、classical；格式支持 yaml、text、mrs（不支持 classical）。更新周期为 300–2592000 秒，默认一天。切回服务端模式须重新预览。

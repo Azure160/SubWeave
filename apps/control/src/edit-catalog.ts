@@ -249,6 +249,11 @@ export const EDIT_CATALOG = {
       'id；先 select-rule-groups 从各方案移除引用',
       { id: '<规则组ID>' },
     ),
+    'audit-routing': command(
+      '按实际生效顺序检查路由与本地快照，不保存或联网',
+      'profileId；可选 rules、name、id、origin、exception，模拟本地草稿',
+      { profileId: '<配置ID>' },
+    ),
     'inspect-online-rules': command(
       '检查在线域名/IP/完整配置规则并返回 preview.digest；不保存',
       'url; format=domain|domain-suffix|cidr|mihomo-classical|clash-yaml|clash-config|payload-domain|payload-domain-suffix|payload-cidr；target: 本地出口 ID；upstreamTargets?: 完整配置中选择的策略名称数组；id?: 已有在线规则组',
@@ -259,8 +264,8 @@ export const EDIT_CATALOG = {
       },
     ),
     'save-online-rules': command(
-      '应用已检查在线规则；auto 动态更新，review 固定快照',
-      '与 inspect-online-rules 相同字段，加 name、digest、mode=auto|review',
+      '配置在线规则，auto 自动同步，review 固定快照，client 由客户端同步',
+      '服务端：与 inspect-online-rules 相同字段，加 name、digest、mode=auto|review。客户端：mode=client、name、url（公开 HTTPS）、target、behavior=domain|ipcidr|classical、format=yaml|text|mrs、interval（秒）、confirmPublicUrl=true（确认下发地址）；编辑传 id',
       {
         name: '公开名单',
         url: 'https://example.com/domains.txt',

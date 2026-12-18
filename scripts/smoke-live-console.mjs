@@ -492,10 +492,31 @@ try {
   await editorAction('文本').click();
   const cm = page.locator('.cm-content');
   await cm.focus();
-  await page.keyboard.insertText(
-    'DOMAIN-SUFFIX,example.com,Main\nDOMAIN,sub.example.com,DIRECT',
-  );
+  await cm.evaluate((node) => {
+    const data = new window.DataTransfer();
+    data.setData(
+      'text/plain',
+      'rules:\n  - DOMAIN-SUFFIX,example.com,Main\n  - DOMAIN,sub.example.com,DIRECT\n  - MATCH,DIRECT',
+    );
+    node.dispatchEvent(
+      new window.ClipboardEvent('paste', {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  const pasted = page.getByRole('dialog');
+  await pasted.getByText(/跳过 1 条/).waitFor({ timeout: 7000 });
+  await pasted.getByRole('button', { name: '加入草稿' }).click();
+  assert.ok(!(await cm.innerText()).includes('MATCH'));
   await page.getByText('1 条警告', { exact: true }).waitFor();
+  await editorAction('检查整条路由').click();
+  const audit = page.getByRole('dialog', { name: '路由检查结果' });
+  await audit.waitFor({ timeout: 8000 });
+  assert.match(await audit.innerText(), /1 条警告/);
+  await audit.getByRole('button', { name: '定位' }).click();
+  await audit.waitFor({ state: 'hidden' });
   await editorAction('保存草稿').click();
   const orderButton = page.getByRole('button', {
     name: '调整组顺序',
@@ -561,6 +582,13 @@ try {
   await cm.getByText('other.test', { exact: false }).waitFor();
   await panel.locator('button[name=close]').click();
   await panel.waitFor({ state: 'hidden' });
+  await editorAction('检查整条路由').click();
+  await audit.waitFor({ timeout: 8000 });
+  assert.equal(
+    await audit.evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
+    true,
+  );
+  await audit.getByRole('button', { name: '关闭' }).click();
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth + 2,

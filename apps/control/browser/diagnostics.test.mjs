@@ -75,3 +75,43 @@ describe('rule editor diagnostics', () => {
     ).toBe('DOMAIN,b.test,two');
   });
 });
+
+describe('ordered coverage', () => {
+  const { targets } = policyTable([['p1', '默认']]);
+  const flagged = (lines) => diagnose(lines, targets).issues.map((x) => x.i);
+  it('recognizes IPv6 networks, compressed spellings and separate resolver modes', () => {
+    expect(
+      flagged([
+        'IP-CIDR6,2001:db8::/32,p1',
+        'IP-CIDR6,2001:0DB8:1::/48,REJECT',
+        'IP-CIDR6,2001:db9::/48,p1',
+        'IP-CIDR6,2001:db8::/33,p1,no-resolve',
+        'IP-CIDR6,2001:db8:ffff::/32,p1',
+      ]),
+    ).toEqual([1, 4]);
+  });
+  it('compares keywords with exact domains, suffixes and longer keywords', () => {
+    expect(
+      flagged([
+        'DOMAIN-KEYWORD,AdS,p1',
+        'DOMAIN,ads.example,DIRECT',
+        'DOMAIN-SUFFIX,cdn.ads.net,DIRECT',
+        'DOMAIN-KEYWORD,noads,REJECT',
+        'DOMAIN-SUFFIX,example,DIRECT',
+      ]),
+    ).toEqual([1, 2, 3]);
+  });
+  it('keeps earlier exceptions and PASS, detects transport exhaustion', () => {
+    expect(
+      flagged([
+        'DOMAIN,abc.test,REJECT',
+        'DOMAIN-SUFFIX,test,p1',
+        'DOMAIN,abc.com,PASS',
+        'DOMAIN,abc.com,DIRECT',
+        'NETWORK,tcp,p1',
+        'NETWORK,UDP,REJECT',
+        'DOMAIN,x.net,p1',
+      ]),
+    ).toEqual([6]);
+  });
+});

@@ -46,7 +46,7 @@ docker compose -f compose.ghcr.yaml pull
 docker compose -f compose.ghcr.yaml up -d --wait
 ```
 
-默认使用 `latest`（最新正式版）。想固定版本可在 `.env` 中设置 `SUBWEAVE_IMAGE=ghcr.io/azure160/subweave:v1.1.0`。如果之前使用 `edge`（主分支开发版），请先把原来的 `SUBWEAVE_IMAGE` 改为 `ghcr.io/azure160/subweave:latest`，再执行更新命令。已有 HTTPS 部署请保留原 Compose 文件组合，见[升级步骤](docs/single-host.md#备份与升级)。
+默认使用 `latest`（最新正式版）。想固定版本可在 `.env` 中设置 `SUBWEAVE_IMAGE=ghcr.io/azure160/subweave:v1.1.1`。如果之前使用 `edge`（主分支开发版），请先把原来的 `SUBWEAVE_IMAGE` 改为 `ghcr.io/azure160/subweave:latest`，再执行更新命令。已有 HTTPS 部署请保留原 Compose 文件组合，见[升级步骤](docs/single-host.md#备份与升级)。
 
 ### 从源码构建
 
