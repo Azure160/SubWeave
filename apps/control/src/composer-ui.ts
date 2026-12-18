@@ -405,6 +405,11 @@ function article(host, title, description) {
   host.append(box);
   return box;
 }
+function actionRow(host) {
+  const row = el('div', undefined, 'mini-actions');
+  host.append(row);
+  return row;
+}
 function form(host, fields, label, save) {
   const f = el('form', undefined, 'compact-form');
   for (const item of fields) f.append(item.wrap ?? item);
@@ -1232,7 +1237,7 @@ function sourcesPage(incremental = false, destination) {
               );
             },
           );
-        const actions = el('div', undefined, 'mini-actions');
+        const actions = actionRow(panel);
         actions.append(
           button('读取最新节点', async () => {
             if (!canLeave()) return;
@@ -1274,7 +1279,6 @@ function sourcesPage(incremental = false, destination) {
               });
           }),
         );
-        panel.append(actions);
         const runtime = el('div');
         runtime.dataset.sourceRuntime = source.id;
         drawSourceRuntime(runtime, source.id);
@@ -1712,7 +1716,7 @@ function subscriptionsPage(incremental = false, destination) {
           'notice warning',
         ),
       );
-    const actions = el('div', undefined, 'mini-actions');
+    const actions = actionRow(card);
     actions.append(
       button(
         '打开订阅',
@@ -1724,7 +1728,6 @@ function subscriptionsPage(incremental = false, destination) {
       button('复制已有链接', () => copyExisting(profile)),
       duplicateButton(profile),
     );
-    card.append(actions);
     card.dataset.liveKey = profile.id;
     // Include captured profile data so reused actions cannot target stale publication
     // bindings. Ignore transient disabled/focus DOM attributes.
@@ -1891,11 +1894,11 @@ function subscriptionDetail(profile, section) {
           name: name.control.value,
         }),
       );
-      panel.append(duplicateButton(profile));
+      actionRow(panel).append(duplicateButton(profile));
       panel.append(
         el('p', '停发不删除配置；撤销链接无法收回客户端已保存的节点。', 'hint'),
       );
-      panel.append(
+      actionRow(panel).append(
         button('停止分发', async () => {
           const pointer = online(profile);
           if (!pointer?.activeReleaseId) {
@@ -2103,7 +2106,7 @@ function subscriptionNames(host, profileId) {
           name: name.control.value,
         }),
       );
-      row.append(
+      actionRow(row).append(
         button('恢复默认名称', () =>
           command('save-subscription-node-name', { nodeId: node.id, name: '' }),
         ),
@@ -2404,13 +2407,7 @@ function routeDifferences(host, profile) {
   }
   panel = el('div', undefined, 'routing-differences');
   panel.append(el('h3', '本订阅路由差异'));
-  if (profile.routingPlanId)
-    panel.append(
-      button('编辑独立路由', () => {
-        location.hash = 'subscriptions/' + profile.id + '/rules';
-      }),
-    );
-  else {
+  if (!profile.routingPlanId) {
     panel.append(
       el('p', '例外规则在通用规则之前匹配；通用规则之后仍可更新。', 'hint'),
     );
@@ -2460,7 +2457,16 @@ function routeDifferences(host, profile) {
     form(panel, [raw], '添加本订阅例外', () =>
       command('save-exceptions', { rules: raw.control.value }),
     );
-    panel.append(
+  }
+  const actions = actionRow(panel);
+  if (profile.routingPlanId)
+    actions.append(
+      button('编辑独立路由', () => {
+        location.hash = 'subscriptions/' + profile.id + '/rules';
+      }),
+    );
+  else
+    actions.append(
       button('单独设置整套路由', () => {
         if (
           confirm(
@@ -2470,8 +2476,7 @@ function routeDifferences(host, profile) {
           return command('customize-routing');
       }),
     );
-  }
-  panel.append(
+  actions.append(
     button('恢复通用路由', () => {
       if (confirm('移除本订阅路由差异，恢复当前通用路由？更新订阅后生效。'))
         return command('reset-section', { section: 'routing' });
@@ -2527,7 +2532,7 @@ async function previewSubscription(profile, target, host) {
   details(host, '查看完整配置（包含节点凭据）', (panel) =>
     panel.append(el('pre', output?.content ?? '', 'output-config')),
   );
-  host.append(
+  actionRow(host).append(
     button('下载本次预览', () => download('clash.yaml', output?.content ?? '')),
     button(
       (overview ? profile.live : online(profile)?.activeReleaseId)
@@ -2708,8 +2713,17 @@ async function linksPage(host, profile) {
       ),
     );
     if (!link.revokedAt) {
-      if (link.path)
+      if (!link.path)
         row.append(
+          el(
+            'p',
+            '旧链接仅存验证散列，无法重新显示；它仍按原授权有效。',
+            'hint',
+          ),
+        );
+      const actions = actionRow(row);
+      if (link.path)
+        actions.append(
           button('显示 / 复制此链接', () =>
             showLink(
               row,
@@ -2720,15 +2734,7 @@ async function linksPage(host, profile) {
             ),
           ),
         );
-      else
-        row.append(
-          el(
-            'p',
-            '旧链接仅存验证散列，无法重新显示；它仍按原授权有效。',
-            'hint',
-          ),
-        );
-      row.append(
+      actions.append(
         button('撤销此链接', async () => {
           if (!confirm('撤销此链接的后续下载权限？客户端已保存内容无法收回。'))
             return;
@@ -3008,6 +3014,8 @@ async function securityPage() {
       secretBox.append(
         el('p', '请立即保存。离开页面后无法重新查看。', 'notice warning'),
         secret.wrap,
+      );
+      actionRow(secretBox).append(
         button('复制新密钥', async () => {
           try {
             await navigator.clipboard.writeText(secret.control.value);
@@ -3215,7 +3223,7 @@ function advancedPage() {
     await load(true);
     notify('高级配置已保存。请检查受影响订阅。');
   });
-  box.append(
+  actionRow(box).append(
     button('下载完整编辑配置', () => download('subweave.yaml', content)),
   );
 }

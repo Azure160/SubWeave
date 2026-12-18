@@ -1,4 +1,4 @@
-export const WORKSPACE_CSS = `#workspace{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px}#workspace aside{align-self:start;position:sticky;top:20px;background:white;border:1px solid #e0e6ef;border-radius:12px;padding:20px 14px}.wordmark{font-size:21px;font-weight:800;text-decoration:none;color:#243652;display:block;padding:4px 10px}.wordmark span{display:block;font-size:11px;letter-spacing:1px;font-weight:400;color:#8694a8}nav{display:grid;gap:5px;margin-top:24px}nav a{padding:10px 12px;border-radius:8px;text-decoration:none;color:#617188;font-size:14px;font-weight:600}nav a small{display:block;font-size:11px;color:#8b97a9;font-weight:400}nav a[aria-current=page]{background:#eef2ff;color:#365ad7}.workspace-toolbar,.toolbar-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.workspace-toolbar h2{font-size:25px;margin:3px 0}.workspace-content{min-width:0}.workspace-toolbar label{font-size:12px;color:#7b8ba0}#dirty{border-bottom:1px solid #e0e6ef;padding-bottom:17px;margin:17px 0}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:16px 0}.stat{background:white;border:1px solid #e0e6ef;border-radius:10px;padding:18px}.stat strong{display:block;font-size:28px}.stat span,.muted{font-size:12px;color:#8291a5}.material-card{padding:18px;border:1px solid #e0e6ef;border-radius:9px;background:white;margin:14px 0}.material-card h3{margin:0 0 6px;font-size:16px}.badge{display:inline-block;font-size:11px;border-radius:5px;padding:3px 8px;background:#eef2ff;color:#546eab;margin:0 6px 6px 0}.badge.custom{background:#eaf7ef;color:#39885a}.notice{font-size:13px;color:#5c7399;padding:12px 15px;background:#f0f5ff;border:1px solid #e1e9fb;border-radius:8px}.notice.warning{background:#fff7eb;border-color:#f1e0bd;color:#8a6c38}.checks{max-height:340px;overflow:auto;border:1px solid #e0e6ef;border-radius:8px;padding:10px 14px;margin:12px 0}.checks fieldset{border:0;border-top:1px solid #e5eaf1;margin:10px 0;padding:10px 0}.checks legend{font-size:12px;color:#7c8ba0}label.check{display:flex;align-items:flex-start;gap:9px;padding:5px 0;margin:6px 0!important}label.check input{width:17px!important;margin:4px 0 0!important;flex-shrink:0}.check span{overflow-wrap:anywhere}.mini-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.node-row{border-top:1px solid #e5eaf1;padding:12px 0}.node-row p{margin:3px 0;font-size:13px}.node-row input{margin:5px 0}form .notice{margin:13px 0}form button{margin:8px 7px 0 0}.step{border-bottom:1px solid #edf0f5;padding:14px 0}.step a{text-decoration:none;font-weight:600;color:#365ad7}.step p{font-size:13px;color:#7d8ca0;margin:4px 0}#notification{position:sticky;top:12px;z-index:5;background:#fff7e9;border:1px solid #eed8ad;color:#86602d;padding:13px 18px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}input[type=checkbox]{accent-color:#365ad7}article>h2{letter-spacing:-.3px}@media(max-width:950px){#workspace{grid-template-columns:170px minmax(0,1fr);gap:18px}.toolbar-actions{justify-content:flex-start}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){#workspace{display:block}#workspace aside{position:static;padding:12px}nav{display:flex;overflow:auto;margin-top:8px}nav a{white-space:nowrap;padding:7px 9px}nav a small,.wordmark span{display:none}.workspace-toolbar{margin-top:22px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
+export const WORKSPACE_CSS = `#workspace{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px}#workspace aside{align-self:start;position:sticky;top:20px;background:white;border:1px solid #e0e6ef;border-radius:12px;padding:20px 14px}.wordmark{font-size:21px;font-weight:800;text-decoration:none;color:#243652;display:block;padding:4px 10px}.wordmark span{display:block;font-size:11px;letter-spacing:1px;font-weight:400;color:#8694a8}nav{display:grid;gap:5px;margin-top:24px}nav a{padding:10px 12px;border-radius:8px;text-decoration:none;color:#617188;font-size:14px;font-weight:600}nav a small{display:block;font-size:11px;color:#8b97a9;font-weight:400}nav a[aria-current=page]{background:#eef2ff;color:#365ad7}.workspace-toolbar,.toolbar-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.workspace-toolbar h2{font-size:25px;margin:3px 0}.workspace-content{min-width:0}.workspace-toolbar label{font-size:12px;color:#7b8ba0}#dirty{border-bottom:1px solid #e0e6ef;padding-bottom:17px;margin:17px 0}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:16px 0}.stat{background:white;border:1px solid #e0e6ef;border-radius:10px;padding:18px}.stat strong{display:block;font-size:28px}.stat span,.muted{font-size:12px;color:#8291a5}.material-card{padding:18px;border:1px solid #e0e6ef;border-radius:9px;background:white;margin:14px 0}.material-card h3{margin:0 0 6px;font-size:16px}.badge{display:inline-block;font-size:11px;border-radius:5px;padding:3px 8px;background:#eef2ff;color:#546eab;margin:0 6px 6px 0}.badge.custom{background:#eaf7ef;color:#39885a}.notice{font-size:13px;color:#5c7399;padding:12px 15px;background:#f0f5ff;border:1px solid #e1e9fb;border-radius:8px}.notice.warning{background:#fff7eb;border-color:#f1e0bd;color:#8a6c38}.checks{max-height:340px;overflow:auto;border:1px solid #e0e6ef;border-radius:8px;padding:10px 14px;margin:12px 0}.checks fieldset{border:0;border-top:1px solid #e5eaf1;margin:10px 0;padding:10px 0}.checks legend{font-size:12px;color:#7c8ba0}label.check{display:flex;align-items:flex-start;gap:9px;padding:5px 0;margin:6px 0!important}label.check input{width:17px!important;margin:4px 0 0!important;flex-shrink:0}.check span{overflow-wrap:anywhere}.mini-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.node-row{border-top:1px solid #e5eaf1;padding:12px 0}.node-row p{margin:3px 0;font-size:13px}.node-row input{margin:5px 0}form .notice{margin:13px 0}form>button{margin:8px 8px 0 0}.step{border-bottom:1px solid #edf0f5;padding:14px 0}.step a{text-decoration:none;font-weight:600;color:#365ad7}.step p{font-size:13px;color:#7d8ca0;margin:4px 0}#notification{position:sticky;top:12px;z-index:5;background:#fff7e9;border:1px solid #eed8ad;color:#86602d;padding:13px 18px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}input[type=checkbox]{accent-color:#365ad7}article>h2{letter-spacing:-.3px}@media(max-width:950px){#workspace{grid-template-columns:170px minmax(0,1fr);gap:18px}.toolbar-actions{justify-content:flex-start}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){#workspace{display:block}#workspace aside{position:static;padding:12px}nav{display:flex;overflow:auto;margin-top:8px}nav a{white-space:nowrap;padding:7px 9px}nav a small,.wordmark span{display:none}.workspace-toolbar{margin-top:22px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
 
 /** Task-oriented UI adapter; project draft and network/security remain in app.js. */
 export const WORKSPACE_JS = String.raw`
@@ -1090,9 +1090,10 @@ export function mountWorkspace(ctx) {
         if (unused.length) {
           const manage = el('details');
           manage.append(el('summary', '管理未引用的路由方案'));
-          for (const item of unused)
-            manage.append(
-              el('span', item.name + ' '),
+          for (const item of unused) {
+            const actions = el('div', undefined, 'mini-actions');
+            actions.append(
+              el('span', item.name),
               button('删除此方案', () => {
                 if (
                   confirm(
@@ -1102,6 +1103,8 @@ export function mountWorkspace(ctx) {
                   return command('delete-routing-plan', { id: item.id });
               }),
             );
+            manage.append(actions);
+          }
           a.append(manage);
         }
       }
@@ -1441,14 +1444,15 @@ export function mountWorkspace(ctx) {
         if (d.open && !drawn) {
           drawn = true;
           policyForm(d, g);
+          const actions = el('div', undefined, 'mini-actions');
           if (hasOverride)
-            d.append(
+            actions.append(
               button('移除本版覆盖', () => {
                 if (confirm('恢复使用共享策略定义？仅影响当前版本草稿。'))
                   return command('reset-policy-group', { id: g.id });
               }),
             );
-          d.append(
+          actions.append(
             button(
               ctx.composition && !currentVersion().common
                 ? '从本订阅排除此组'
@@ -1467,6 +1471,7 @@ export function mountWorkspace(ctx) {
               },
             ),
           );
+          d.append(actions);
         }
       };
       policies.append(d);

@@ -109,6 +109,20 @@ try {
   });
   const page = await browser.newPage();
   page.setDefaultTimeout(12000);
+  async function checkButtonGap(firstLabel, secondLabel, host = page) {
+    const viewport = page.viewportSize();
+    const before = host.getByRole('button', { name: firstLabel, exact: true });
+    const after = host.getByRole('button', { name: secondLabel, exact: true });
+    await after.waitFor();
+    for (const width of [1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const a = await before.boundingBox();
+      const b = await after.boundingBox();
+      const gap = Math.max(b.x - a.x - a.width, b.y - a.y - a.height);
+      assert.ok(gap >= 8, firstLabel + ' / ' + secondLabel + ' at ' + width);
+    }
+    await page.setViewportSize(viewport);
+  }
   const errors = [];
   const polls = [];
   const reads = [];
@@ -221,6 +235,7 @@ try {
   assert.deepEqual(reads, ['overview', 'overview']);
   await page.getByRole('button', { name: '← 返回订阅详情' }).click();
   await page.getByRole('button', { name: '检查并预览' }).click();
+  await checkButtonGap('下载本次预览', '确认更新并创建链接');
   await page.getByRole('button', { name: '确认更新并创建链接' }).click();
   await page.locator('.desk-title .online').waitFor();
   await page.locator('.desk-list a[href$="/history"]').click();
@@ -256,17 +271,7 @@ try {
     state.response.headers.get('etag'),
   );
   await page.locator('#remote-changes').waitFor({ state: 'visible' });
-  const viewport = page.viewportSize();
-  for (const width of [1024, 390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    const accept = await page.locator('#accept-changes').boundingBox();
-    const defer = await page.locator('#defer-changes').boundingBox();
-    const gap = Math.max(
-      defer.x - accept.x - accept.width,
-      defer.y - accept.y - accept.height,
-    );
-    assert.ok(gap >= 8, 'change prompt buttons need spacing at ' + width);
-  }
+  await checkButtonGap('更新变动内容', '稍后');
   // Force a wrap independently of platform font metrics.
   const rowGap = await page.locator('#remote-changes').evaluate((notice) => {
     const accept = notice.querySelector('#accept-changes');
@@ -279,7 +284,6 @@ try {
     return gap;
   });
   assert.ok(rowGap >= 8, 'wrapped prompt buttons need vertical spacing');
-  await page.setViewportSize(viewport);
   assert.equal(await row(ids[0]).getByRole('heading').innerText(), 'first');
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('#reload').disabled);
@@ -416,6 +420,7 @@ try {
   await page.getByText('节点在本订阅中的名称', { exact: true }).click();
   const aliasRow = () =>
     page.locator('.subscription-node-name[data-node-id="' + ids[0] + '"]');
+  await checkButtonGap('保存本订阅名称', '恢复默认名称', aliasRow());
   await aliasRow()
     .getByLabel('本订阅名称（留空跟随默认）')
     .fill('只在 A 中改名');
