@@ -256,6 +256,30 @@ try {
     state.response.headers.get('etag'),
   );
   await page.locator('#remote-changes').waitFor({ state: 'visible' });
+  const viewport = page.viewportSize();
+  for (const width of [1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const accept = await page.locator('#accept-changes').boundingBox();
+    const defer = await page.locator('#defer-changes').boundingBox();
+    const gap = Math.max(
+      defer.x - accept.x - accept.width,
+      defer.y - accept.y - accept.height,
+    );
+    assert.ok(gap >= 8, 'change prompt buttons need spacing at ' + width);
+  }
+  // Force a wrap independently of platform font metrics.
+  const rowGap = await page.locator('#remote-changes').evaluate((notice) => {
+    const accept = notice.querySelector('#accept-changes');
+    const defer = notice.querySelector('#defer-changes');
+    const actions = accept.parentElement;
+    actions.style.maxWidth = accept.offsetWidth + 'px';
+    const gap =
+      defer.getBoundingClientRect().top - accept.getBoundingClientRect().bottom;
+    actions.style.removeProperty('max-width');
+    return gap;
+  });
+  assert.ok(rowGap >= 8, 'wrapped prompt buttons need vertical spacing');
+  await page.setViewportSize(viewport);
   assert.equal(await row(ids[0]).getByRole('heading').innerText(), 'first');
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('#reload').disabled);

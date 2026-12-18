@@ -18,7 +18,8 @@ export const COMPOSER_HTML = `<!doctype html>
 <div class="workspace-content"><div class="workspace-toolbar"><div><p id="scope" class="eyebrow" hidden></p><h2 id="page-title">订阅管理</h2></div><div class="toolbar-actions"><button id="open-import" class="secondary" hidden>导入内容</button><button id="reload" class="secondary">刷新</button><button id="review-changes" class="secondary" hidden>查看更新</button></div></div><p id="dirty" class="hint" role="status" hidden></p>
 
 <p id="snapshot-status" class="hint" role="status" hidden>后台正在处理，当前显示最近一次完整快照；写入仍需通过最新版本校验。</p>
-<div id="remote-changes" class="notice" role="status" hidden><p></p><button id="accept-changes" type="button">更新变动内容</button><button id="defer-changes" type="button" class="secondary">稍后</button></div>
+<div id="remote-changes" class="notice" role="status" hidden><p></p>
+<div class="form-actions"><button id="accept-changes" type="button">更新变动内容</button><button id="defer-changes" type="button" class="secondary">稍后</button></div></div>
 <section data-page="migration" hidden><div id="migration-view"></div></section>
 <section data-page="nodes" hidden><div id="nodes-view"></div></section>
 <section data-page="sources" hidden><div id="sources-view"></div></section>
