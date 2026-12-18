@@ -1019,7 +1019,11 @@ function render() {
     editorSection = page;
     mountEditors();
     editors();
-    if (page === 'rules') q('#rules-view').prepend(auditButton());
+    if (page === 'rules') {
+      const actions = el('div', undefined, 'flow-back');
+      actions.append(auditButton());
+      q('#rules-view').prepend(actions);
+    }
   } else if (page === 'sources') sourcesPage();
   else if (page === 'subscriptions')
     activeProfile !== doc.commonProfileId

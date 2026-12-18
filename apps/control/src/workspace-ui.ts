@@ -839,6 +839,7 @@ export function mountWorkspace(ctx) {
       true,
     );
     local.append(behavior.wrap, encoding.wrap, interval.wrap, consent.wrap);
+    remote.className = 'rule-preview-actions';
     remote.append(format.wrap, selections, result);
     function showMode() {
       local.hidden = !client();
@@ -1386,7 +1387,7 @@ export function mountWorkspace(ctx) {
     const onlineHost = article(
       host,
       '添加公开在线规则',
-      '只取匹配条件。默认追加到当前版本的路由，原有规则在前，本地 MATCH 在最后。',
+      '选择由服务器或客户端更新清单。新规则默认排在现有规则之后、兜底之前。',
     );
     const onlineDetails = el('details');
     onlineDetails.append(el('summary', '接入在线域名 / IP / 规则方案'));
