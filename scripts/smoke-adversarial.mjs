@@ -299,9 +299,13 @@ try {
     undefined,
     async ({ page, login, ready, read, dismissNext }) => {
       await login('nodes');
-      await page.getByText('批量管理节点', { exact: true }).click();
+      await page.getByLabel('选择节点：Node-A', { exact: true }).check();
       await page
-        .getByLabel('前缀 / 标签（标签以逗号分隔）', { exact: true })
+        .locator('.node-batch')
+        .getByRole('button', { name: '改标签' })
+        .click();
+      await page
+        .getByLabel('标签（逗号分隔，留空清除）', { exact: true })
         .fill('未保存的批量内容');
       const row = page.locator('.node-row').filter({
         has: page.getByRole('heading', { name: 'Node-A', exact: true }),
@@ -323,7 +327,7 @@ try {
       );
       assert.equal(
         await page
-          .getByLabel('前缀 / 标签（标签以逗号分隔）', { exact: true })
+          .getByLabel('标签（逗号分隔，留空清除）', { exact: true })
           .inputValue(),
         '未保存的批量内容',
       );

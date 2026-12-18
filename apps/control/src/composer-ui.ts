@@ -1120,7 +1120,7 @@ function sourceTile(source, index, ordered, drawSettings, drawQuota, addNode) {
   });
   load.prepend(icon('refresh'));
   if (source.type !== 'inline') actions.append(load);
-  else actions.append(button('在此组新增', () => addNode(source.id)));
+  else actions.append(addNode(card, source));
   panelAction(panels, '来源设置', drawSettings, actions);
   if (source.type === 'url')
     panelAction(panels, '额度保护', drawQuota, actions);

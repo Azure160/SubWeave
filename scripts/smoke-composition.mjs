@@ -274,14 +274,16 @@ try {
   await node.getByRole('button', { name: '保存节点', exact: true }).click();
   await ready();
   assert.ok((await page.locator('.node-row').count()) >= 4);
-  await page.getByText('批量管理节点', { exact: true }).click();
+  assert.equal(await page.locator('.node-batch').isVisible(), false);
   await page.getByLabel('选择节点：Owned-A', { exact: true }).check();
   await page.getByLabel('选择节点：Owned-B', { exact: true }).check();
-  await page.getByLabel('批量操作', { exact: true }).selectOption('tags');
+  const batch = page.locator('.node-batch');
+  await batch.getByText('已选 2 个节点', { exact: true }).waitFor();
+  await batch.getByRole('button', { name: '改标签' }).click();
   await page
-    .getByLabel('前缀 / 标签（标签以逗号分隔）', { exact: true })
+    .getByLabel('标签（逗号分隔，留空清除）', { exact: true })
     .fill('批量测试, 共用');
-  await page.getByRole('button', { name: '执行批量操作', exact: true }).click();
+  await batch.getByRole('button', { name: '保存标签', exact: true }).click();
   await ready();
   assert.equal(
     await page

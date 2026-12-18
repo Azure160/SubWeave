@@ -60,7 +60,7 @@ export function createNodePage(ui) {
   function sourceOption(target) {
     return target?.control.value ? { sourceId: target.control.value } : {};
   }
-  async function addPersonal(options) {
+  async function addPersonal(options, inline) {
     const id = options.sourceId;
     if (
       ctx.composition &&
@@ -80,7 +80,10 @@ export function createNodePage(ui) {
       options.confirmAttachSource = true;
     }
     const result = await command('add-personal-nodes', options);
-    if (result) {
+    if (result && inline) {
+      // The save re-renders the entire workspace. Restore the group's position, not the page top.
+      inline.restore();
+    } else if (result) {
       if (currentNodeSource) currentNodeSource = options.sourceId ?? '';
       nodeSearch = '';
       nodeLimit = 40;
@@ -102,7 +105,7 @@ export function createNodePage(ui) {
     http: ['username', 'password'],
     socks5: ['username', 'password'],
   };
-  function nodeEditor(host, source, proxy, node) {
+  function nodeEditor(host, source, proxy, node, inline) {
     const form = el('form'),
       name = input('节点名称', proxy?.name ?? ''),
       type = select(
@@ -221,7 +224,9 @@ export function createNodePage(ui) {
     };
     const toCopy = !!node && source?.type !== 'inline';
     const local =
-      ctx.composition && (!node || toCopy) ? destination() : undefined;
+      ctx.composition && !inline && (!node || toCopy)
+        ? destination()
+        : undefined;
     if (local) form.append(local.wrap);
     form.append(name.wrap, type.wrap, server.wrap, port.wrap, fields, settings);
     const attach = check('保存后加入当前版本', true);
@@ -271,11 +276,15 @@ export function createNodePage(ui) {
         const save =
           node && !toCopy
             ? (options) => command('save-node', options)
-            : addPersonal;
+            : (options) => addPersonal(options, inline);
         return save({
           ...(node && !toCopy
             ? { sourceId: source.id, nodeId: node.id }
-            : { attach: attach.control.checked, ...sourceOption(local) }),
+            : {
+                attach: attach.control.checked,
+                ...sourceOption(local),
+                ...(inline?.id ? { sourceId: inline.id } : {}),
+              }),
           ...(!node || toCopy
             ? { groupId: attach.control.checked ? group.control.value : '' }
             : {}),
@@ -284,6 +293,50 @@ export function createNodePage(ui) {
       },
     );
     host.append(form);
+    return form;
+  }
+  function groupCreateButton(card, source) {
+    const trigger = el('button', '在此组新增', 'secondary');
+    trigger.type = 'button';
+    trigger.dataset.addHere = '';
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.onclick = () => {
+      const existing = card.querySelector('.group-create');
+      if (existing) {
+        existing.querySelector('input')?.focus({ preventScroll: true });
+        return;
+      }
+      const top = trigger.getBoundingClientRect().top;
+      const panel = el('div', undefined, 'group-create inline-panel');
+      panel.append(el('h4', '新增节点 · ' + source.name));
+      const restore = () => {
+        const group = [
+          ...document.querySelectorAll('#sources-view [data-source-card]'),
+        ].find(
+          (g) => g.dataset.sourceCard === (source.id || ctx.defaultLocal()?.id),
+        );
+        const anchor = trigger.isConnected
+          ? trigger
+          : group?.querySelector('[data-add-here]');
+        if (!anchor) return;
+        anchor.focus({ preventScroll: true });
+        window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+      };
+      const form = nodeEditor(panel, undefined, undefined, undefined, {
+        id: source.id,
+        restore,
+      });
+      form.lastElementChild.addEventListener('click', () => {
+        panel.remove();
+        trigger.setAttribute('aria-expanded', 'false');
+        restore();
+      });
+      trigger.setAttribute('aria-expanded', 'true');
+      card.append(panel);
+      if (matchMedia('(pointer:fine)').matches)
+        form.querySelector('input')?.focus({ preventScroll: true });
+    };
+    return trigger;
   }
   function nodesPage() {
     picked.clear();
@@ -301,15 +354,7 @@ export function createNodePage(ui) {
     create.className = 'node-create';
     create.append(el('summary', '手动新增节点'));
     nodeEditor(create);
-    function openCreate(id) {
-      const picker = create.querySelector('[data-local-destination]');
-      if (picker && id && picker.value !== id) {
-        if (ctx.hasDirtyForm(create)) {
-          ctx.notify('请先保存或取消正在填写的节点，再切换目标分组。', true);
-          return;
-        }
-        picker.value = id;
-      }
+    function openCreate() {
       if (!ctx.hasDirtyForm?.(quick)) quick.open = false;
       create.open = true;
       setTimeout(() => create.querySelector('input')?.focus(), 0);
@@ -460,54 +505,108 @@ export function createNodePage(ui) {
       }),
     );
     filters.lastElementChild.title = '重新读取所选来源的节点和用量';
-    const batch = el('div', undefined, 'inline-panel');
-    const manage = el('button', '批量管理节点', 'secondary');
-    manage.type = 'button';
-    manage.setAttribute('aria-expanded', 'false');
+    const batch = el('section', undefined, 'node-batch');
     batch.hidden = true;
-    manage.onclick = () => {
-      batch.hidden = !batch.hidden;
-      manage.setAttribute('aria-expanded', String(!batch.hidden));
-      if (!batch.hidden) operation.control.focus();
-    };
-    if (ctx.composition) creationBar.append(manage);
-    const batchForm = el('form'),
-      operation = select('批量操作', [
-        ['disable', '停用所选节点'],
-        ['enable', '恢复所选节点'],
-        ['prefix', '给显示名称添加前缀'],
-        ['tags', '替换标签'],
-        ['delete', '删除所选本地节点'],
-      ]),
-      value = input('前缀 / 标签（标签以逗号分隔）'),
-      count = el('p', '已选择 0 个节点', 'hint');
+    batch.setAttribute('aria-label', '已选节点操作');
+    const summary = el('div', undefined, 'batch-summary');
+    const count = el('strong');
+    count.setAttribute('aria-live', 'polite');
+    const actions = el('div', undefined, 'batch-buttons');
+    const selectAll = check('全选筛选结果', false);
+    const listStatus = el('small');
+    const listTools = el('div', undefined, 'node-selection');
+    listTools.append(selectAll.wrap, listStatus);
     let matched = [];
-    batchForm.append(operation.wrap, value.wrap, count);
-    batchForm.append(
-      button('选中当前筛选结果', () => {
-        if (!canDiscard()) return;
-        for (const item of matched)
-          picked.set(item.source.id + ':' + item.node.id, item);
-        draw();
-      }),
-      button('清空选择', () => {
-        picked.clear();
-        draw();
-      }),
-    );
-    submit(batchForm, '执行批量操作', async () => {
-      if (!picked.size) throw new Error('请先勾选节点，或选中当前筛选结果。');
+    const keyOf = ({ source, node }) => source.id + ':' + node.id;
+    function plainButton(label, work) {
+      const b = el('button', label, 'secondary');
+      b.type = 'button';
+      b.onclick = work;
+      return b;
+    }
+    function closeBatchEditor() {
+      const form = batch.querySelector('form');
+      if (form) {
+        form.remove();
+        discardFormsWithin(form);
+      }
+      actions.hidden = false;
+    }
+    function selectRows(items, checked) {
+      for (const item of items) {
+        if (checked) picked.set(keyOf(item), item);
+        else picked.delete(keyOf(item));
+      }
+      syncSelection();
+    }
+    const includesReadOnly = () =>
+      [...picked.values()].some((item) => item.source.type !== 'inline');
+    function syncSelection() {
+      if (!ctx.composition) return;
+      const totals = new Map();
+      let selected = 0;
+      for (const item of matched) {
+        const id = item.source.id;
+        if (!totals.has(id)) totals.set(id, { total: 0, checked: 0 });
+        const group = totals.get(id);
+        group.total++;
+        if (picked.has(keyOf(item))) {
+          selected++;
+          group.checked++;
+        }
+      }
+      const setCheck = (control, n, total) => {
+        control.checked = total > 0 && n === total;
+        control.indeterminate = n > 0 && n < total;
+        control.disabled = !total;
+      };
+      setCheck(selectAll.control, selected, matched.length);
+      for (const control of list.querySelectorAll('[data-pick-group]')) {
+        const group = totals.get(control.dataset.pickGroup);
+        setCheck(control, group?.checked ?? 0, group?.total ?? 0);
+      }
+      for (const row of list.querySelectorAll('.node-row')) {
+        row.querySelector('.node-pick').checked = picked.has(
+          row.dataset.sourceId + ':' + row.dataset.nodeId,
+        );
+      }
+      batch.hidden = !picked.size;
+      if (!picked.size) closeBatchEditor();
+      const outside = picked.size - selected;
+      count.textContent =
+        '已选 ' +
+        picked.size +
+        ' 个节点' +
+        (outside ? '（筛选外 ' + outside + ' 个）' : '');
+      remove.disabled = includesReadOnly();
+      remove.title = remove.disabled
+        ? '包含只读节点，请使用停用'
+        : '删除所选本地节点';
+      restriction.hidden = !remove.disabled;
+    }
+    selectAll.control.onchange = () =>
+      selectRows(matched, selectAll.control.checked);
+    const clear = plainButton('取消选择', () => {
+      picked.clear();
+      syncSelection();
+    });
+    summary.append(count, clear);
+    async function applyBatch(operation, value = '') {
+      if (!picked.size) return;
       if (
-        operation.control.value === 'delete' &&
-        !confirm(
-          '删除所选本地节点并解除编辑引用？远程节点请使用停用，在线订阅不会立即变化。',
-        )
+        operation === 'delete' &&
+        (includesReadOnly() ||
+          !confirm(
+            '删除选中的 ' +
+              picked.size +
+              ' 个本地节点并解除编辑引用？已发布内容暂不改变。',
+          ))
       )
         return;
       await command('batch-nodes', {
-        operation: operation.control.value,
-        value: value.control.value,
-        tags: value.control.value
+        operation,
+        value,
+        tags: value
           .split(/[,，\n]/u)
           .map((item) => item.trim())
           .filter(Boolean),
@@ -517,17 +616,41 @@ export function createNodePage(ui) {
           name: source.nodeNames?.[node.id] ?? node.name,
         })),
       });
-    });
-    batchForm.lastElementChild.addEventListener('click', () => {
-      batch.hidden = true;
-      manage.setAttribute('aria-expanded', 'false');
-    });
-    batch.append(batchForm);
+    }
+    function editBatch(operation) {
+      const form = el('form');
+      const tags = operation === 'tags';
+      const value = input(tags ? '标签（逗号分隔，留空清除）' : '名称前缀');
+      value.control.required = !tags;
+      form.append(value.wrap);
+      submit(form, tags ? '保存标签' : '添加前缀', () =>
+        applyBatch(operation, value.control.value),
+      );
+      form.lastElementChild.addEventListener('click', closeBatchEditor);
+      actions.hidden = true;
+      batch.append(form);
+      value.control.focus({ preventScroll: true });
+    }
+    const remove = button('删除', () => applyBatch('delete'));
+    remove.classList.add('danger');
+    const restriction = el(
+      'small',
+      '含只读节点，无法批量删除。',
+      'batch-restriction',
+    );
+    actions.append(
+      button('停用', () => applyBatch('disable')),
+      button('恢复', () => applyBatch('enable')),
+      plainButton('改标签', () => editBatch('tags')),
+      plainButton('加前缀', () => editBatch('prefix')),
+      remove,
+    );
+    batch.append(summary, actions, restriction);
     list.className = 'node-list';
     if (ctx.composition) {
-      a.append(filters, batch);
+      a.append(filters);
       list.id = 'sources-view';
-      host.append(list);
+      host.append(listTools, list, batch);
     } else a.append(filters, list);
     function draw(incremental = false) {
       const target = incremental ? el('div') : list;
@@ -536,6 +659,15 @@ export function createNodePage(ui) {
         discardFormsWithin(list);
       }
       const ordered = orderedSources();
+      if (picked.size) {
+        const remaining = new Set(picked.keys());
+        for (const source of ordered)
+          for (const node of catalog()[source.id] ?? []) {
+            const key = source.id + ':' + node.id;
+            if (remaining.delete(key)) picked.set(key, { source, node });
+          }
+        for (const key of remaining) picked.delete(key);
+      }
       const selectedSources = ordered.filter(
           (s) => !currentNodeSource || s.id === currentNodeSource,
         ),
@@ -574,16 +706,13 @@ export function createNodePage(ui) {
         conflicts.has(node.id),
       ).length;
       matched = found;
-      count.textContent = '已选择 ' + picked.size + ' 个节点';
-      note(
-        target,
+      listStatus.textContent =
         '显示 ' +
-          Math.min(found.length, nodeLimit) +
-          ' / ' +
-          found.length +
-          ' 个节点' +
-          (ignoredCount ? ' · 其中 ' + ignoredCount + ' 个重复项已标记' : ''),
-      );
+        Math.min(found.length, nodeLimit) +
+        ' / ' +
+        found.length +
+        ' 个节点' +
+        (ignoredCount ? ' · ' + ignoredCount + ' 个重复项' : '');
       if (!found.length && (nodeSearch || !ctx.composition))
         note(
           target,
@@ -601,7 +730,7 @@ export function createNodePage(ui) {
         placeholder.append(
           el('h3', '本地维护 · 默认分组'),
           el('p', '首次添加节点后保存到项目。', 'hint'),
-          button('在此组新增', () => openCreate()),
+          groupCreateButton(placeholder, { name: '本地维护' }),
         );
         target.append(placeholder);
       }
@@ -629,8 +758,19 @@ export function createNodePage(ui) {
             source,
             ordered.indexOf(source),
             ordered,
-            openCreate,
+            groupCreateButton,
           );
+          const selectGroup = el('input');
+          selectGroup.type = 'checkbox';
+          selectGroup.dataset.pickGroup = source.id;
+          selectGroup.setAttribute('aria-label', '全选本组：' + source.name);
+          selectGroup.title = '选择本组全部匹配节点，包括尚未展开的节点';
+          selectGroup.onchange = () =>
+            selectRows(
+              matched.filter((item) => item.source.id === source.id),
+              selectGroup.checked,
+            );
+          header.querySelector('.source-symbol').before(selectGroup);
           target.append(header);
           if (items.length > offsets.get(source))
             header.append(
@@ -663,7 +803,7 @@ export function createNodePage(ui) {
               if (c.control.checked)
                 picked.set(source.id + ':' + node.id, { source, node });
               else picked.delete(source.id + ':' + node.id);
-              count.textContent = '已选择 ' + picked.size + ' 个节点';
+              syncSelection();
             };
             c.control.setAttribute(
               'aria-label',
@@ -911,6 +1051,7 @@ export function createNodePage(ui) {
           }),
         );
       if (incremental) ctx.reconcileRows(list, [...target.children]);
+      syncSelection();
     }
     refreshVisible = () => {
       if (

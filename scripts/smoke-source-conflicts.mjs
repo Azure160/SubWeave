@@ -1,4 +1,4 @@
-/* global document, innerWidth, location */
+/* global document, innerWidth, location, getComputedStyle */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
@@ -249,10 +249,11 @@ try {
   await second.getByRole('button', { name: '在此组新增' }).click();
   const create = page.locator('.node-create');
   const choose = (host) => host.getByLabel('存入本地分组', { exact: true });
-  assert.equal(await choose(create).inputValue(), localId);
-  assert.equal(await choose(create).locator('option').count(), 2);
+  const here = second.locator('.group-create');
+  await here.getByText('新增节点 · 第二组').waitFor();
+  assert.equal(await create.isVisible(), false);
   await narrow();
-  await create.getByRole('button', { name: '取消修改' }).click();
+  await here.getByRole('button', { name: '取消修改' }).click();
   await page.getByRole('button', { name: '粘贴导入' }).click();
   const quick = page.locator('.node-import');
   assert.equal(await choose(quick).inputValue(), localId);
@@ -283,6 +284,65 @@ try {
   await page.locator('.node-row').filter({ hasText: 'ManualOnly' }).waitFor();
   await ready();
   await narrow();
+  const addHere = second.getByRole('button', {
+    name: '在此组新增',
+    exact: true,
+  });
+  await second.evaluate((card) => card.scrollIntoView({ block: 'start' }));
+  const anchorY = async () => Math.round((await addHere.boundingBox()).y);
+  const initialY = await anchorY();
+  await addHere.click();
+  await here.getByLabel('节点名称', { exact: true }).fill('InlineOnly');
+  assert.ok(
+    Math.abs((await anchorY()) - initialY) < 3,
+    'in-place add keeps group in view',
+  );
+  await here.getByLabel('服务器', { exact: true }).fill('192.0.2.15');
+  await here.getByLabel('password', { exact: true }).fill('fixture');
+  await here.getByRole('button', { name: '保存节点', exact: true }).click();
+  const inlineRow = page.locator('.node-row').filter({ hasText: 'InlineOnly' });
+  await inlineRow.waitFor();
+  await ready();
+  assert.equal(await inlineRow.getAttribute('data-source-id'), localId);
+  assert.ok(
+    Math.abs((await anchorY()) - initialY) < 3,
+    'after saving, return to the same group position',
+  );
+  const floating = page.locator('.node-batch');
+  const selectGroup = second.getByLabel('全选本组：第二组', { exact: true });
+  await selectGroup.check();
+  await floating.getByText('已选 4 个节点', { exact: true }).waitFor();
+  await narrow();
+  assert.equal(
+    await floating.evaluate((el) => getComputedStyle(el).position),
+    'fixed',
+  );
+  await remoteNode.locator('.node-pick').check();
+  const removeSelected = floating.getByRole('button', {
+    name: '删除',
+    exact: true,
+  });
+  assert.ok(await removeSelected.isDisabled());
+  await floating.getByRole('button', { name: '取消选择' }).click();
+  assert.ok(await floating.isHidden());
+  assert.equal(await page.locator('.node-pick:checked').count(), 0);
+  for (const action of ['停用', '恢复']) {
+    await selectGroup.check();
+    await floating.getByRole('button', { name: action, exact: true }).click();
+    await floating.waitFor({ state: 'hidden' });
+    await ready();
+    await inlineRow
+      .getByRole('button', {
+        name: action === '停用' ? '恢复节点' : '停用节点',
+        exact: true,
+      })
+      .waitFor();
+  }
+  await inlineRow.locator('.node-pick').check();
+  await removeSelected.click();
+  await inlineRow.waitFor({ state: 'detached' });
+  await ready();
+  assert.ok(await floating.isHidden());
   const checkedDoc = JSON.parse(
     (
       await (
@@ -340,7 +400,7 @@ try {
   assert.deepEqual(afterDocument.trafficRuleGroups, doc.trafficRuleGroups);
   assert.deepEqual(errors, []);
   console.log(
-    '来源冲突浏览器验证通过：三种选项保存、重复行可见标记及保留项、真实 API 输出与去重数量、导入默认值、窄屏、断网快照复制与删除、默认组保护、新建分组及三种写入路径隔离；用户实例未改动。',
+    '来源冲突浏览器验证通过：三种选项保存、重复行可见标记及保留项、真实 API 输出与去重数量、导入默认值、窄屏、断网快照复制与删除、默认组保护、组内原地新增、底部批量操作与分组写入隔离；用户实例未改动。',
   );
 } finally {
   await browser.close();
