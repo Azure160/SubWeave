@@ -38,6 +38,7 @@ body.connected button:hover,.desk-tools a:hover{filter:brightness(.96)}
 #workspace aside{border-radius:0;top:0;background:var(--sw-bg);border:0;border-right:1px solid var(--sw-border);box-shadow:none;padding:16px 12px}
 #workspace aside .wordmark{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:750;font-size:19px;color:inherit;margin:0;padding:3px 8px}
 .wordmark span{width:28px;height:28px;border-radius:8px;background:linear-gradient(145deg,#00796d 33%,white 34% 39%,#00796d 40% 49%,white 50% 55%,#00796d 56% 65%,white 66% 71%,#00796d 72%)}
+.wordmark .app-version{font-size:11px;line-height:1.5;font-weight:500;letter-spacing:0;color:var(--sw-muted);white-space:nowrap}
 #main-navigation{gap:2px}
 #main-navigation a,#main-navigation #disconnect,.nav-section{display:flex;align-items:center;gap:10px;color:inherit;padding:7px 10px;font-size:13px;border:0;text-decoration:none;border-radius:9px;margin:0;background:none;min-height:35px}
 #main-navigation a svg,#disconnect svg{color:var(--sw-muted)}

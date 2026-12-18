@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
+import rootPackage from '../package.json' with { type: 'json' };
 import { chromium } from 'playwright';
 import { createUnifiedServer } from '../apps/control/dist/all.js';
 import { ensureLocalInstallation } from '../apps/control/dist/initialize.js';
@@ -61,6 +62,10 @@ page.on('request', (request) => {
 try {
   await page.goto(origin + '/admin/');
   assert.equal(await page.title(), 'clash订阅管理');
+  assert.equal(
+    await page.locator('.login-brand .app-version').innerText(),
+    'v' + rootPackage.version,
+  );
   assert.ok(
     await page
       .getByRole('heading', { name: 'clash订阅管理', exact: true })
@@ -73,7 +78,10 @@ try {
   await page.locator('#workspace').waitFor({ state: 'visible' });
   await ready();
   assert.ok((await page.title()).endsWith(' · clash订阅管理'));
-  assert.equal(await page.locator('aside .wordmark').innerText(), 'SubWeave');
+  assert.equal(
+    await page.locator('aside .wordmark').textContent(),
+    'SubWeavev' + rootPackage.version,
+  );
   assert.deepEqual(
     await page
       .locator('#main-navigation > a')

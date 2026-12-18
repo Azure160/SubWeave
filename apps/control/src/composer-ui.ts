@@ -1,11 +1,13 @@
+import appPackage from '../package.json' with { type: 'json' };
+
 export const COMPOSER_HTML = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>clash订阅管理</title><link rel="stylesheet" href="/app.css"><link rel="modulepreload" href="/workspace.js"><link rel="modulepreload" href="/nodes.js"><link rel="modulepreload" href="/sources.js"></head>
-<body><main><header class="login-brand"><div class="wordmark"><span aria-hidden="true"></span>SubWeave</div><h1>clash订阅管理</h1></header>
+<body><main><header class="login-brand"><div class="wordmark"><span aria-hidden="true"></span>SubWeave<small class="app-version">v${appPackage.version}</small></div><h1>clash订阅管理</h1></header>
 <section class="auth" aria-labelledby="login-title"><h2 id="login-title">登录工作台</h2><label for="token">登录密钥</label><input id="token" type="password" autocomplete="off" placeholder="输入登录密钥"><button id="connect">登录</button></section>
 <p id="notification" role="alert" hidden></p>
 <div id="auth-expired" class="notice warning" hidden>登录已失效，请重新登录。<button id="reauth" type="button">重新登录</button></div>
 <div data-operation hidden><p role="status" aria-live="polite"></p><button type="button" data-cancel-read class="secondary" hidden aria-label="取消本次读取 / 检查">取消</button></div>
-<section id="workspace" hidden><aside><a class="wordmark" href="#subscriptions"><span aria-hidden="true"></span>SubWeave</a><button id="nav-toggle" type="button" class="secondary" aria-controls="main-navigation" aria-expanded="false">菜单</button>
+<section id="workspace" hidden><aside><a class="wordmark" href="#subscriptions"><span aria-hidden="true"></span>SubWeave<small class="app-version">v${appPackage.version}</small></a><button id="nav-toggle" type="button" class="secondary" aria-controls="main-navigation" aria-expanded="false">菜单</button>
 <nav id="main-navigation" aria-label="主菜单">
 <div class="nav-section">我的订阅<button id="new-output" type="button" aria-label="添加订阅" title="新建订阅" hidden>＋</button></div>
 <a href="#subscriptions" data-icon="matrix" aria-label="全部订阅">全部订阅<small id="output-count"></small></a>
