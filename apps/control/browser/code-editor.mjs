@@ -18,7 +18,7 @@ import {
   undoDepth,
   redoDepth,
 } from '@codemirror/commands';
-import { lintGutter, setDiagnostics } from '@codemirror/lint';
+import { setDiagnostics } from '@codemirror/lint';
 import { autocompletion, completionKeymap } from '@codemirror/autocomplete';
 import { searchKeymap, openSearchPanel, search } from '@codemirror/search';
 
@@ -105,7 +105,6 @@ export function mountCode(parent, text, { complete, change, matchers }) {
       highlightActiveLineGutter(),
       highlightActiveLine(),
       history(),
-      lintGutter(),
       search({ top: true }),
       syntax,
       autocompletion({

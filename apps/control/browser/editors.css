@@ -257,12 +257,12 @@
   color: #b1332a;
   overflow-wrap: anywhere;
 }
-.sw-line-error {
+.sw-entry.sw-line-error {
   background: #fff0ed;
   box-shadow: inset 3px 0 #d24236;
 }
 .sw-notice.is-warning,
-.sw-line-warning {
+.sw-entry.sw-line-warning {
   background: #fff7de;
   color: #82520d;
 }
@@ -295,32 +295,136 @@
 .sw-editor .cm-editor .cm-line.sw-line-warning {
   background: #fff4d6;
 }
-.sw-editor .cm-editor .cm-search input.cm-textfield {
-  width: 130px;
-  margin: 3px 5px;
-  padding: 4px;
+
+#workspace .sw-editor .cm-panels-top {
+  background: #f5f9f9;
+  border-bottom: 1px solid var(--edge);
 }
-.sw-editor .cm-editor .cm-search button.cm-button {
-  color: #164b46;
-  background: white;
-  padding: 4px 6px;
-  margin: 3px;
-  min-height: 30px;
-  font-size: 13px;
-}
-.sw-editor .cm-editor .cm-search label {
-  margin: 3px;
-  display: inline-flex;
+#workspace .sw-editor .cm-panel.cm-search {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) 34px;
+  gap: 8px;
   align-items: center;
+  padding: 12px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
 }
-.sw-editor .cm-editor .cm-panel.cm-search {
-  padding-right: 25px;
+#workspace .sw-editor .cm-panel.cm-search br {
+  display: none;
 }
-.sw-editor .cm-editor .cm-search button[name='close'] {
-  color: #204444;
-  background: transparent;
-  min-height: 26px;
-  padding: 0 5px;
+#workspace .sw-editor .cm-panel.cm-search :is(input.cm-textfield, button) {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 6px;
+  min-height: 34px;
+  border: 1px solid #cedfdd;
+  border-radius: 9px;
+  background: white;
+  font: inherit;
+  color: var(--ink);
+}
+#workspace .sw-editor .cm-panel.cm-search input.cm-textfield {
+  grid-column: 1 / span 3;
+  padding-inline: 10px;
+  color: #183438;
+}
+#workspace .sw-editor .cm-panel.cm-search button[name='close'] {
+  position: static;
+  grid-row: 1;
+  grid-column: -2;
+  font-size: 20px;
+  line-height: 1;
+}
+#workspace .sw-editor .cm-panel.cm-search button[name='replaceAll'] {
+  grid-column: span 2;
+}
+#workspace .sw-editor .cm-panel.cm-search button:hover {
+  background: #e5f4f1;
+  border-color: #91bfb7;
+}
+#workspace .sw-editor .cm-panel.cm-search :is(input, button):focus-visible {
+  outline: 2px solid #008779;
+  outline-offset: 1px;
+}
+#workspace .sw-editor .cm-panel.cm-search label {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: #435f65;
+  font-size: 13px;
+  cursor: pointer;
+}
+#workspace .sw-editor .cm-panel.cm-search input[type='checkbox'] {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ink);
+}
+
+@media (forced-colors: none) {
+  #workspace .sw-editor .cm-panel.cm-search input[type='checkbox'] {
+    appearance: none;
+    border: 1px solid #8ba7a5;
+    border-radius: 4px;
+    background: white;
+    cursor: pointer;
+    display: grid;
+    place-content: center;
+  }
+  #workspace .sw-editor .cm-panel.cm-search input[type='checkbox']:checked {
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  #workspace
+    .sw-editor
+    .cm-panel.cm-search
+    input[type='checkbox']:checked::before {
+    content: '';
+    width: 4px;
+    height: 8px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+}
+@container (min-width: 720px) {
+  #workspace .sw-editor .cm-panel.cm-search label {
+    grid-column: span 1;
+  }
+}
+@container (max-width: 550px) {
+  #workspace .sw-editor .cm-panel.cm-search {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 8px;
+    gap: 8px 6px;
+  }
+  #workspace .sw-editor .cm-panel.cm-search input[name='search'] {
+    grid-column: span 5;
+  }
+  #workspace .sw-editor .cm-panel.cm-search button.cm-button {
+    grid-column: span 2;
+  }
+  #workspace .sw-editor .cm-panel.cm-search label {
+    gap: 3px;
+    min-height: 24px;
+    font-size: clamp(11px, 3.7cqi, 13px);
+  }
+  #workspace .sw-editor .cm-panel.cm-search input[name='replace'] {
+    grid-column: 1/-1;
+  }
+  #workspace
+    .sw-editor
+    .cm-panel.cm-search
+    button:is([name='replace'], [name='replaceAll']) {
+    grid-column: span 3;
+  }
 }
 @container (max-width:690px) {
   .sw-head {
@@ -408,33 +512,10 @@
   }
 }
 
-/* Use CSS markers instead of data URLs. The admin document only allows same-origin images. */
+/* Leave inline diagnostics available for tooltips without drawing the lint SVG. */
 .sw-editor .cm-editor .cm-lintRange {
-  background-image: none;
-  text-decoration: underline wavy #c5382a;
-  text-underline-offset: 3px;
-}
-.sw-editor .cm-editor .cm-lintRange-warning {
-  text-decoration-color: #ad7000;
-}
-.sw-editor .cm-editor .cm-lint-marker {
-  content: normal;
   background: none;
-  color: #c5382a;
-  text-align: center;
-  font-weight: 700;
-}
-.sw-editor .cm-editor .cm-lint-marker-warning {
-  color: #a86700;
-}
-.sw-editor .cm-editor .cm-lint-marker:after {
-  content: '!';
-}
-body.connected .sw-editor .cm-editor .cm-search button.cm-button,
-body.connected .sw-editor .cm-editor .cm-search button[name='close'] {
-  background: white;
-  color: var(--ink);
-  border: 1px solid var(--edge);
+  text-decoration: none;
 }
 .sw-editor .cm-content {
   font-size: 14px;

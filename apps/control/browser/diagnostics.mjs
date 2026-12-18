@@ -90,6 +90,7 @@ export function lineError(fields, targets) {
   if (!matchers.includes(m)) return '不支持此匹配类型';
   if (fields.length < 3 || fields.length > 4 || fields.some((x) => !x))
     return '应填写匹配类型、匹配值、出口，可选 no-resolve';
+  if (v.length > 1024) return '匹配值不能超过 1024 个字符';
   if (/[\p{Cc}]/u.test(v)) return '匹配值含控制字符';
   if (
     opt &&

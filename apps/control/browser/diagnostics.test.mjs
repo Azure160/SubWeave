@@ -23,6 +23,14 @@ describe('rule editor diagnostics', () => {
     expect(result.issues.map((x) => x.i)).toEqual([2, 4, 5, 6, 7, 8, 9, 10]);
     expect(result.issues.every((x) => x.severity === 'error')).toBe(true);
   });
+  it('checks the project schema length bound before saving', () => {
+    const lines = [1024, 1025].map(
+      (n) => 'DOMAIN-KEYWORD,' + 'x'.repeat(n) + ',DIRECT',
+    );
+    expect(diagnose(lines, targets).issues).toEqual([
+      { i: 1, severity: 'error', message: '匹配值不能超过 1024 个字符' },
+    ]);
+  });
   it('accepts IDs, aliases, internationalized domains and supported IP options', () => {
     expect(
       diagnose(

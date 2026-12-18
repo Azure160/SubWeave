@@ -1,4 +1,4 @@
-/* global window */
+/* global window, getComputedStyle */
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -529,7 +529,38 @@ try {
   await editorAction('文本').click();
   await cm.waitFor();
   await editorAction('查找替换').click();
-  await page.locator('.cm-search').waitFor();
+  const panel = page.locator('.cm-search');
+  await panel.waitFor();
+  assert.equal(
+    await panel.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth &&
+        [...el.querySelectorAll('button, input.cm-textfield')].every(
+          (control) => parseFloat(getComputedStyle(control).borderRadius) >= 8,
+        ),
+    ),
+    true,
+  );
+  const warning = page.locator('.cm-line.sw-line-warning').first();
+  await warning.waitFor();
+  assert.equal(
+    await warning.evaluate((row) => {
+      const style = getComputedStyle(row.querySelector('.cm-lintRange'));
+      return (
+        getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+        style.backgroundImage === 'none' &&
+        style.textDecorationLine === 'none'
+      );
+    }),
+    true,
+  );
+  await panel.locator('input[name=case]').check();
+  await panel.locator('input[name=search]').fill('sub.example.com');
+  await panel.locator('input[name=replace]').fill('other.test');
+  await panel.locator('button[name=replaceAll]').click();
+  await cm.getByText('other.test', { exact: false }).waitFor();
+  await panel.locator('button[name=close]').click();
+  await panel.waitFor({ state: 'hidden' });
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth + 2,
