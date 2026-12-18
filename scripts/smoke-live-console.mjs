@@ -1,4 +1,4 @@
-/* global window */
+/* global window, getComputedStyle */
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -28,7 +28,7 @@ try {
     data = join(root, 'data');
   const installation = await ensureLocalInstallation(config, data);
   const fixture =
-    'proxies: [{name: first, type: ss, server: first.example.test, port: 443, cipher: aes-128-gcm, password: fixture-only}, {name: second, type: ss, server: second.example.test, port: 443, cipher: aes-128-gcm, password: fixture-only}]\nproxy-groups: [{name: Main, type: select, proxies: [first, second]}]\nrules: ["MATCH,Main"]\n';
+    'proxies: [{name: first, type: ss, server: first.example.test, port: 443, cipher: aes-128-gcm, password: fixture-only}, {name: second, type: ss, server: second.example.test, port: 443, cipher: aes-128-gcm, password: fixture-only}]\nproxy-groups: [{name: Main, type: select, proxies: [first, second]}]\nrules: ["DOMAIN,existing.example,Main","MATCH,Main"]\n';
   const document = createCommonConfiguration(
     importBaseConfiguration(fixture).document,
   );
@@ -109,6 +109,20 @@ try {
   });
   const page = await browser.newPage();
   page.setDefaultTimeout(12000);
+  async function checkButtonGap(firstLabel, secondLabel, host = page) {
+    const viewport = page.viewportSize();
+    const before = host.getByRole('button', { name: firstLabel, exact: true });
+    const after = host.getByRole('button', { name: secondLabel, exact: true });
+    await after.waitFor();
+    for (const width of [1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const a = await before.boundingBox();
+      const b = await after.boundingBox();
+      const gap = Math.max(b.x - a.x - a.width, b.y - a.y - a.height);
+      assert.ok(gap >= 8, firstLabel + ' / ' + secondLabel + ' at ' + width);
+    }
+    await page.setViewportSize(viewport);
+  }
   const errors = [];
   const polls = [];
   const reads = [];
@@ -221,6 +235,7 @@ try {
   assert.deepEqual(reads, ['overview', 'overview']);
   await page.getByRole('button', { name: '← 返回订阅详情' }).click();
   await page.getByRole('button', { name: '检查并预览' }).click();
+  await checkButtonGap('下载本次预览', '确认更新并创建链接');
   await page.getByRole('button', { name: '确认更新并创建链接' }).click();
   await page.locator('.desk-title .online').waitFor();
   await page.locator('.desk-list a[href$="/history"]').click();
@@ -256,6 +271,19 @@ try {
     state.response.headers.get('etag'),
   );
   await page.locator('#remote-changes').waitFor({ state: 'visible' });
+  await checkButtonGap('更新变动内容', '稍后');
+  // Force a wrap independently of platform font metrics.
+  const rowGap = await page.locator('#remote-changes').evaluate((notice) => {
+    const accept = notice.querySelector('#accept-changes');
+    const defer = notice.querySelector('#defer-changes');
+    const actions = accept.parentElement;
+    actions.style.maxWidth = accept.offsetWidth + 'px';
+    const gap =
+      defer.getBoundingClientRect().top - accept.getBoundingClientRect().bottom;
+    actions.style.removeProperty('max-width');
+    return gap;
+  });
+  assert.ok(rowGap >= 8, 'wrapped prompt buttons need vertical spacing');
   assert.equal(await row(ids[0]).getByRole('heading').innerText(), 'first');
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('#reload').disabled);
@@ -340,6 +368,21 @@ try {
   await page.waitForFunction(() => !document.querySelector('#reload').disabled);
   await follow.waitFor();
   assert.equal(await follow.isChecked(), true);
+  // A local save must advance the polling baseline without a second confirmation.
+  const saved = await api('/api/console-state?view=changes&fresh=1');
+  const pollAfterFocus = async () => {
+    const nextPoll = page.waitForResponse(
+      '**/api/console-state?*view=changes*',
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    return nextPoll;
+  };
+  const afterSave = await pollAfterFocus();
+  assert.equal((await afterSave.json()).revision, saved.data.revision);
+  const subsequent = await pollAfterFocus();
+  assert.equal(await page.locator('#remote-changes').isVisible(), false);
+  assert.equal(await page.locator('#review-changes').isVisible(), false);
+  assert.equal((await subsequent.json()).unchanged, true);
   await page
     .getByRole('button', { name: '← 返回订阅详情', exact: true })
     .click();
@@ -347,47 +390,55 @@ try {
     .locator('.desk-list')
     .getByRole('link', { name: '名称与排序', exact: true })
     .click();
-  await page.getByText('发布节点顺序', { exact: true }).click();
-  const orderPanel = page.locator('[data-subscription-order]');
+
+  const orderPanel = page.locator('.sw-editor');
   const orderedIds = () =>
     orderPanel
       .locator('[data-order-id]')
       .evaluateAll((rows) => rows.map((row) => row.dataset.orderId));
-  await orderPanel.locator('[data-order-id]').first().waitFor();
+  const rows = orderPanel.locator('[data-order-id]');
+  await rows.first().waitFor();
   const initialOrder = await orderedIds();
   assert.equal(initialOrder.length, 2);
-  const rows = orderPanel.locator('[data-order-id]');
-  await rows.first().dragTo(rows.last());
+  await rows.first().locator('.sw-grip').dragTo(rows.last().locator('.sw-id'));
   assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
-  await orderPanel.getByRole('button', { name: '取消修改' }).click();
+  const action = (name) =>
+    orderPanel.getByRole('button', { name, exact: true });
+  await action('取消修改').click();
   assert.deepEqual(await orderedIds(), initialOrder);
-  await orderPanel
-    .getByRole('button', { name: /^上移 / })
-    .last()
+  await action('移动').last().click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: '移动', exact: true })
     .click();
   assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
-  await orderPanel.getByRole('button', { name: '保存节点顺序' }).click();
-  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
-  await orderPanel.locator('[data-order-id]').first().waitFor();
-  assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
-  await orderPanel.getByRole('button', { name: '恢复默认顺序' }).click();
+  await action('恢复默认顺序').click();
   assert.deepEqual(await orderedIds(), initialOrder);
-  await orderPanel.getByRole('button', { name: '取消修改' }).click();
+  await action('撤销').click();
   assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
-  await page.getByText('节点在本订阅中的名称', { exact: true }).click();
-  const aliasRow = () =>
-    page.locator('.subscription-node-name[data-node-id="' + ids[0] + '"]');
-  await aliasRow()
-    .getByLabel('本订阅名称（留空跟随默认）')
-    .fill('只在 A 中改名');
-  await aliasRow()
-    .getByRole('button', { name: '保存本订阅名称', exact: true })
-    .click();
-  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
-  assert.equal(
-    await aliasRow().getByLabel('本订阅名称（留空跟随默认）').inputValue(),
-    '只在 A 中改名',
-  );
+  const alias = () =>
+    orderPanel.locator('[data-order-id="' + ids[0] + '"] input');
+  await alias().fill('只在 A 中改名');
+  const search = page.getByLabel('搜索原名、别名或地址');
+  await search.fill('只在 A');
+  assert.equal(await rows.count(), 1);
+  await search.fill('');
+  await checkButtonGap('取消修改', '保存草稿', orderPanel);
+  const saveNames = async () => {
+    const saved = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/composition') && r.request().method() === 'POST',
+    );
+    await action('保存草稿').click();
+    assert.equal((await saved).status(), 200);
+    await page.waitForFunction(
+      () => !document.querySelector('#reload').disabled,
+    );
+    await alias().waitFor();
+  };
+  await saveNames();
+  assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
+  assert.equal(await alias().inputValue(), '只在 A 中改名');
   for (const [profile, expected] of [
     [first, true],
     [second, false],
@@ -406,14 +457,11 @@ try {
       expected,
     );
   }
-  await aliasRow()
-    .getByRole('button', { name: '恢复默认名称', exact: true })
-    .click();
-  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
-  assert.equal(
-    await aliasRow().getByLabel('本订阅名称（留空跟随默认）').inputValue(),
-    '',
-  );
+
+  await alias().fill('');
+  await saveNames();
+  assert.equal(await alias().inputValue(), '');
+  assert.deepEqual(await orderedIds(), [...initialOrder].reverse());
   const restoredState = await api('/api/composition');
   const restored = await api(
     '/api/preview',
@@ -434,7 +482,93 @@ try {
     ),
     true,
   );
+
+  await page.setViewportSize({ width: 1200, height: 910 });
+  await page.getByRole('link', { name: '分流规则', exact: true }).click();
+  await page.getByRole('button', { name: '新建规则组', exact: true }).click();
+  const editor = page.locator('article.sw-editor');
+  const editorAction = (name) =>
+    editor.getByRole('button', { name, exact: true });
+  await editorAction('文本').click();
+  const cm = page.locator('.cm-content');
+  await cm.focus();
+  await page.keyboard.insertText(
+    'DOMAIN-SUFFIX,example.com,Main\nDOMAIN,sub.example.com,DIRECT',
+  );
+  await page.getByText('1 条警告', { exact: true }).waitFor();
+  await editorAction('保存草稿').click();
+  const orderButton = page.getByRole('button', {
+    name: '调整组顺序',
+    exact: true,
+  });
+  await orderButton.waitFor();
+  await orderButton.click();
+  const orderDialog = page.getByRole('dialog');
+  await orderDialog
+    .getByRole('button', { name: '下移', exact: true })
+    .first()
+    .click();
+  await orderDialog
+    .getByRole('button', { name: '保存组顺序', exact: true })
+    .click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
+  await page
+    .getByRole('button', { name: '编辑规则', exact: true })
+    .first()
+    .click();
+  await editor.getByText('existing.example', { exact: true }).waitFor();
+  await editor.getByLabel('切换规则组').selectOption({ index: 1 });
+  await editor.getByText('sub.example.com', { exact: true }).waitFor();
+  await page.setViewportSize({ width: 320, height: 800 });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 2,
+    ),
+    true,
+  );
+  await editorAction('文本').click();
+  await cm.waitFor();
+  await editorAction('查找替换').click();
+  const panel = page.locator('.cm-search');
+  await panel.waitFor();
+  assert.equal(
+    await panel.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth &&
+        [...el.querySelectorAll('button, input.cm-textfield')].every(
+          (control) => parseFloat(getComputedStyle(control).borderRadius) >= 8,
+        ),
+    ),
+    true,
+  );
+  const warning = page.locator('.cm-line.sw-line-warning').first();
+  await warning.waitFor();
+  assert.equal(
+    await warning.evaluate((row) => {
+      const style = getComputedStyle(row.querySelector('.cm-lintRange'));
+      return (
+        getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+        style.backgroundImage === 'none' &&
+        style.textDecorationLine === 'none'
+      );
+    }),
+    true,
+  );
+  await panel.locator('input[name=case]').check();
+  await panel.locator('input[name=search]').fill('sub.example.com');
+  await panel.locator('input[name=replace]').fill('other.test');
+  await panel.locator('button[name=replaceAll]').click();
+  await cm.getByText('other.test', { exact: false }).waitFor();
+  await panel.locator('button[name=close]').click();
+  await panel.waitFor({ state: 'hidden' });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth + 2,
+    ),
+    true,
+  );
   assert.deepEqual(errors, []);
+
   console.log(
     '实时控制台回归通过：排队时缓存登录、变更提示、稍后、未保存输入保护、节点/订阅 DOM 增量保留、筛选保留和订阅名称覆盖/恢复隔离。',
   );

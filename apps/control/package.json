@@ -1,22 +1,31 @@
 {
   "name": "@subweave/control",
-  "version": "0.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node build-editors.mjs",
     "clean": "tsc -b --clean",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false && node build-editors.mjs"
   },
   "bin": {
     "subweave-all": "./dist/all-main.js"
   },
   "dependencies": {
     "@subweave/application": "workspace:*",
-    "@subweave/compiler": "workspace:*",
     "@subweave/cli": "workspace:*",
+    "@subweave/compiler": "workspace:*",
     "@subweave/domain": "workspace:*",
     "@subweave/project": "workspace:*",
     "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "esbuild": "0.28.2"
   }
 }

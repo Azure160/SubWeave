@@ -225,13 +225,17 @@ try {
     .locator('.desk-list')
     .getByRole('link', { name: '分流规则', exact: true })
     .click();
-  await page.getByText('编辑这组例外：本订阅例外', { exact: true }).click();
-  await page.getByLabel('例外组名称', { exact: true }).fill('局部例外');
+  await page.getByRole('button', { name: '编辑这组例外', exact: true }).click();
+  const editor = page.locator('article.sw-editor');
+  await editor.getByLabel('规则组名称', { exact: true }).fill('局部例外');
+  await editor.getByRole('button', { name: '编辑', exact: true }).click();
   await page
-    .getByLabel('例外组规则（按顺序，每行一条）', { exact: true })
+    .getByLabel('规则内容', { exact: true })
     .fill('DOMAIN-SUFFIX,second.example,REJECT');
-  await page.getByRole('button', { name: '保存这组例外', exact: true }).click();
+  await editor.getByRole('button', { name: '应用到草稿' }).click();
+  await editor.getByRole('button', { name: '保存草稿', exact: true }).click();
   await ready();
+  await page.getByText('局部例外 · 1 条', { exact: true }).waitFor();
   assert.equal(
     parse(await (await fetch(linkB)).text()).rules[0],
     'DOMAIN-SUFFIX,private.example,DIRECT',

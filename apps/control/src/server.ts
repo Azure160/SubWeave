@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import {
   createServer,
@@ -141,11 +142,21 @@ const assets = new Map([
   ['/nodes.js', asset(NODES_JS)],
   ['/sources.js', asset(SOURCES_JS)],
 ]);
+export const editorAssets = new Set([
+  '/names.js',
+  '/rules.js',
+  '/code-editor.js',
+  '/editors.css',
+]);
 function serveAsset(
   path: string,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
+  if (editorAssets.has(path) && !assets.has(path)) {
+    const file = new URL('../dist/browser' + path, import.meta.url);
+    assets.set(path, asset(readFileSync(file, 'utf8')));
+  }
   const variants = assets.get(path);
   if (!variants) return false;
   const weights = new Map<string, number>();
@@ -199,11 +210,11 @@ function serveAsset(
   return true;
 }
 
-function securityHeaders(response: ServerResponse): void {
+function securityHeaders(response: ServerResponse, styleNonce?: string): void {
   response.setHeader('cache-control', 'no-store');
   response.setHeader(
     'content-security-policy',
-    "default-src 'self'; connect-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    `default-src 'self'; connect-src 'self'; style-src 'self'${styleNonce ? " 'nonce-" + styleNonce + "'" : ''}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
   );
   response.setHeader('referrer-policy', 'no-referrer');
   response.setHeader('x-content-type-options', 'nosniff');
@@ -212,6 +223,13 @@ function securityHeaders(response: ServerResponse): void {
 
 function stateDigest(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+// History belongs to the detail view and is absent from polling snapshots.
+function publicationDigest({
+  publications,
+}: Awaited<ReturnType<typeof readPublicationsState>>) {
+  return stateDigest({ publications });
 }
 
 function json(response: ServerResponse, status: number, value: unknown): void {
@@ -394,12 +412,19 @@ export function createControlServer(options: ControlServerOptions): Server {
   const server = createServer((request, response) => {
     const operation = (async () => {
       const requestStarted = performance.now();
-      securityHeaders(response);
       const url = new URL(request.url ?? '/', 'http://subweave.invalid');
-      if (request.method === 'GET' && url.pathname === '/') {
+      const nonce =
+        url.pathname === '/' ? randomBytes(18).toString('base64') : undefined;
+      securityHeaders(response, nonce);
+      if (request.method === 'GET' && nonce) {
         response
           .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-          .end(COMPOSER_HTML);
+          .end(
+            COMPOSER_HTML.replace(
+              '<head>',
+              '<head><meta name="editor-style" content="' + nonce + '">',
+            ),
+          );
         return;
       }
       if (
@@ -826,7 +851,9 @@ export function createControlServer(options: ControlServerOptions): Server {
                   ...(url.searchParams.has('baseline')
                     ? {
                         sourceDigest: stateDigest(snapshot.sources),
-                        publicationDigest: stateDigest(snapshot.publications),
+                        publicationDigest: publicationDigest(
+                          snapshot.publications,
+                        ),
                       }
                     : {}),
                 }
@@ -1535,7 +1562,7 @@ export function createControlServer(options: ControlServerOptions): Server {
           (await readCommittedProject()).document,
           selected,
         );
-        response.setHeader('x-state-digest', stateDigest(publications));
+        response.setHeader('x-state-digest', publicationDigest(publications));
         json(response, 200, publications);
         return;
       }

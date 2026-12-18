@@ -575,6 +575,29 @@ describe('composition publication HTTP boundary', () => {
       await test.close();
     }
   });
+  it('matches the post-save status digests to the console polling baseline', async () => {
+    const test = await setup();
+    try {
+      const saved = await test.command({
+        action: 'create-subscription',
+        name: 'Local edit',
+      });
+      expect(saved.status).toBe(200);
+      const sources = await test.request('/api/sources/status');
+      const publications = await test.request('/api/publications');
+      const poll = await test.request(
+        '/api/console-state?view=changes&baseline=1&fresh=1',
+      );
+      expect(poll.headers.get('etag')).toBe(saved.headers.get('etag'));
+      expect(await poll.json()).toMatchObject({
+        updating: false,
+        sourceDigest: sources.headers.get('x-state-digest'),
+        publicationDigest: publications.headers.get('x-state-digest'),
+      });
+    } finally {
+      await test.close();
+    }
+  });
   it('lets console reads and login bypass a held writer without accepting stale writes', async () => {
     let hold = false,
       entered: (() => void) | undefined,

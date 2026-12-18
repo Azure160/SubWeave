@@ -1,0 +1,620 @@
+.sw-editor {
+  min-width: 0;
+  container-type: inline-size;
+  --edge: #dce6e6;
+  --ink: #006d61;
+  --sub: #59717a;
+  font-size: 14px;
+}
+.sw-editor .sw-bar,
+.sw-editor .sw-switch,
+.sw-pages,
+.sw-row-tools,
+.sw-jump {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sw-bar:not(:empty) {
+  margin: 10px 0;
+}
+.sw-editor .sw-bar:empty,
+.sw-editor [hidden] {
+  display: none !important;
+}
+.sw-editor .sw-switch {
+  background: #eef3f3;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 4px;
+  margin-right: auto;
+}
+.sw-editor .sw-switch button {
+  min-height: 34px;
+  padding: 6px 13px;
+  background: transparent;
+  border: 0;
+}
+.sw-editor .sw-switch button[aria-pressed='true'] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 4px #153f4521;
+}
+.sw-editor button {
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+  padding: 8px 12px;
+}
+.sw-editor .sw-bar > input:not([type='checkbox']) {
+  margin: 0;
+  flex: 1;
+  min-width: 112px;
+  width: auto;
+  max-width: 480px;
+}
+.sw-editor .sw-bar > select {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.sw-editor .sw-jump {
+  margin-left: auto;
+  flex-wrap: nowrap;
+}
+.sw-editor .sw-jump input[type='number'] {
+  width: 92px;
+  margin: 0;
+}
+.sw-editor .sw-foot {
+  padding: 12px 0 0;
+  margin: 0;
+  border-top: 1px solid var(--edge);
+  background: white;
+  position: relative;
+  z-index: 3;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.sw-count {
+  font-size: 13px;
+  color: var(--sub);
+  margin-right: auto;
+}
+.sw-pages {
+  justify-content: center;
+  margin: 9px 0;
+}
+.sw-scroll {
+  overflow: auto;
+  max-height: min(56dvh, 740px);
+  overscroll-behavior: contain;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  scrollbar-width: thin;
+  scrollbar-color: #b6c9c8 transparent;
+  scroll-padding: 46px 0;
+}
+.sw-node,
+.sw-rule {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 12px;
+  border-bottom: 1px solid #e6eded;
+  overflow-wrap: anywhere;
+}
+.sw-node {
+  grid-template-columns: 65px minmax(0, 1fr) minmax(0, 1.25fr) auto;
+}
+.sw-rule {
+  grid-template-columns:
+    18px 48px minmax(100px, 1fr) minmax(120px, 2fr) minmax(88px, 1fr)
+    112px;
+}
+.sw-row-tools {
+  justify-content: end;
+  flex-wrap: nowrap;
+}
+.sw-row-tools button {
+  padding: 6px 9px;
+}
+.sw-editor .sw-entry input:not([type='checkbox']) {
+  margin: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.sw-head {
+  font-size: 12px;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  background: #f6f9fa;
+  color: var(--sub);
+  z-index: 2;
+}
+.sw-entry:last-child {
+  border: 0;
+}
+.sw-grip,
+.sw-index {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.sw-grip[draggable='true'] {
+  cursor: grab;
+  user-select: none;
+}
+.sw-id small,
+.sw-val small {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+}
+.sw-alias:after {
+  content: '已改名';
+  background: #e5f4ef;
+  color: var(--ink);
+  padding: 2px 5px;
+  font-size: 11px;
+  border-radius: 5px;
+  white-space: nowrap;
+  margin-left: 6px;
+  font-weight: 500;
+}
+.sw-modified,
+.sw-entry:has(input:checked) {
+  background: #eef9f6;
+}
+.sw-over {
+  box-shadow: inset 0 3px var(--ink);
+}
+.sw-rules {
+  height: clamp(330px, calc(100dvh - 444px), 740px);
+  position: relative;
+  max-height: none;
+}
+.sw-rules input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.sw-match {
+  font:
+    600 12px ui-monospace,
+    Consolas,
+    monospace;
+  color: #306582;
+}
+.sw-val {
+  font:
+    14px/1.45 ui-monospace,
+    Consolas,
+    monospace;
+}
+.sw-target {
+  color: var(--ink);
+}
+.sw-option,
+.sw-comment {
+  color: #786394;
+}
+.sw-dialog {
+  width: min(450px, 95vw);
+  padding: 20px;
+  color: inherit;
+}
+.sw-dialog form {
+  margin: 0;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sw-dialog form h3,
+.sw-dialog form p,
+.sw-dialog form label {
+  margin: 0;
+}
+.sw-dialog form label {
+  display: grid;
+  gap: 5px;
+}
+.sw-dialog form input,
+.sw-dialog form select {
+  width: 100%;
+  margin: 0;
+}
+.sw-dialog .sw-right {
+  justify-content: flex-end;
+  margin: 0;
+}
+.sw-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  gap: 8px;
+  font-size: 13px;
+  border-radius: 9px;
+  background: #fff0ed;
+  color: #a53225;
+  margin: 10px 0;
+}
+.sw-notice span {
+  flex: 1;
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.sw-notice button {
+  padding: 5px 8px;
+  min-height: 34px;
+}
+.sw-error,
+.sw-line-error small {
+  color: #b1332a;
+  overflow-wrap: anywhere;
+}
+.sw-entry.sw-line-error {
+  background: #fff0ed;
+  box-shadow: inset 3px 0 #d24236;
+}
+.sw-notice.is-warning,
+.sw-entry.sw-line-warning {
+  background: #fff7de;
+  color: #82520d;
+}
+.sw-line-warning small {
+  color: #905600;
+}
+.sw-highlight {
+  outline: 2px solid #0b9483;
+  outline-offset: -2px;
+}
+.sw-rules.is-code {
+  overflow: hidden;
+}
+.sw-editor .cm-editor {
+  height: 100%;
+  line-height: 1.65;
+  font-size: 14px;
+}
+.sw-editor .cm-editor .cm-scroller {
+  font-family: Consolas, monospace;
+  overscroll-behavior: contain;
+}
+.sw-editor .cm-editor .cm-gutters {
+  color: var(--sub);
+  background: #f3f7f7;
+}
+.sw-editor .cm-editor .cm-line.sw-line-error {
+  background: #ffe9e4;
+}
+.sw-editor .cm-editor .cm-line.sw-line-warning {
+  background: #fff4d6;
+}
+
+#workspace .sw-editor .cm-panels-top {
+  background: #f5f9f9;
+  border-bottom: 1px solid var(--edge);
+}
+#workspace .sw-editor .cm-panel.cm-search {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) 34px;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+#workspace .sw-editor .cm-panel.cm-search br {
+  display: none;
+}
+#workspace .sw-editor .cm-panel.cm-search :is(input.cm-textfield, button) {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 6px;
+  min-height: 34px;
+  border: 1px solid #cedfdd;
+  border-radius: 9px;
+  background: white;
+  font: inherit;
+  color: var(--ink);
+}
+#workspace .sw-editor .cm-panel.cm-search input.cm-textfield {
+  grid-column: 1 / span 3;
+  padding-inline: 10px;
+  color: #183438;
+}
+#workspace .sw-editor .cm-panel.cm-search button[name='close'] {
+  position: static;
+  grid-row: 1;
+  grid-column: -2;
+  font-size: 20px;
+  line-height: 1;
+}
+#workspace .sw-editor .cm-panel.cm-search button[name='replaceAll'] {
+  grid-column: span 2;
+}
+#workspace .sw-editor .cm-panel.cm-search button:hover {
+  background: #e5f4f1;
+  border-color: #91bfb7;
+}
+#workspace .sw-editor .cm-panel.cm-search :is(input, button):focus-visible {
+  outline: 2px solid #008779;
+  outline-offset: 1px;
+}
+#workspace .sw-editor .cm-panel.cm-search label {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: #435f65;
+  font-size: 13px;
+  cursor: pointer;
+}
+#workspace .sw-editor .cm-panel.cm-search input[type='checkbox'] {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ink);
+}
+
+@media (forced-colors: none) {
+  #workspace .sw-editor .cm-panel.cm-search input[type='checkbox'] {
+    appearance: none;
+    border: 1px solid #8ba7a5;
+    border-radius: 4px;
+    background: white;
+    cursor: pointer;
+    display: grid;
+    place-content: center;
+  }
+  #workspace .sw-editor .cm-panel.cm-search input[type='checkbox']:checked {
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  #workspace
+    .sw-editor
+    .cm-panel.cm-search
+    input[type='checkbox']:checked::before {
+    content: '';
+    width: 4px;
+    height: 8px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+}
+@container (min-width: 720px) {
+  #workspace .sw-editor .cm-panel.cm-search label {
+    grid-column: span 1;
+  }
+}
+@container (max-width: 550px) {
+  #workspace .sw-editor .cm-panel.cm-search {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 8px;
+    gap: 8px 6px;
+  }
+  #workspace .sw-editor .cm-panel.cm-search input[name='search'] {
+    grid-column: span 5;
+  }
+  #workspace .sw-editor .cm-panel.cm-search button.cm-button {
+    grid-column: span 2;
+  }
+  #workspace .sw-editor .cm-panel.cm-search label {
+    gap: 3px;
+    min-height: 24px;
+    font-size: clamp(11px, 3.7cqi, 13px);
+  }
+  #workspace .sw-editor .cm-panel.cm-search input[name='replace'] {
+    grid-column: 1/-1;
+  }
+  #workspace
+    .sw-editor
+    .cm-panel.cm-search
+    button:is([name='replace'], [name='replaceAll']) {
+    grid-column: span 3;
+  }
+}
+@container (max-width:690px) {
+  .sw-head {
+    display: none;
+  }
+  .sw-node {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+  .sw-grip {
+    grid-row: 1/3;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sw-node input {
+    grid-column: 2/4;
+    grid-row: 2;
+  }
+  .sw-editor .sw-entry input:not([type='checkbox']) {
+    font-size: 16px;
+  }
+  .sw-rule {
+    grid-template-columns: 20px 36px minmax(0, 1fr) auto;
+    gap: 4px 6px;
+  }
+  .sw-rule input {
+    grid-area: 1/1/4/2;
+  }
+  .sw-rule .sw-index {
+    grid-area: 1/2/4/3;
+  }
+  .sw-rule .sw-match {
+    grid-area: 1/3/2/4;
+  }
+  .sw-rule .sw-val {
+    grid-area: 2/3/3/4;
+    font-size: 13px;
+  }
+  .sw-rule .sw-target {
+    grid-area: 3/3/4/4;
+    font-size: 12px;
+  }
+  .sw-rule .sw-row-tools {
+    grid-area: 1/4/4/5;
+  }
+  .sw-editor button {
+    font-size: 13px;
+    padding: 7px 9px;
+  }
+  .sw-editor .sw-jump input[type='number'] {
+    width: 74px;
+  }
+  .sw-notice strong {
+    width: 100%;
+  }
+  .sw-editor .sw-count {
+    font-size: 12px;
+  }
+  .sw-node,
+  .sw-rule {
+    padding: 10px 8px;
+  }
+}
+@container (max-width:390px) {
+  .sw-rule .sw-row-tools {
+    flex-direction: column;
+  }
+  .sw-editor .sw-foot:has(button:nth-child(4)) .sw-count {
+    width: 100%;
+  }
+  .sw-editor .sw-foot {
+    justify-content: flex-end;
+  }
+  .sw-editor .sw-switch button {
+    padding: 6px 9px;
+  }
+  .sw-editor .sw-bar > input:not([type='checkbox']) {
+    min-width: 110px;
+  }
+  .sw-editor .sw-bar {
+    gap: 8px;
+  }
+  .sw-editor .sw-switch {
+    gap: 0;
+  }
+}
+
+/* Leave inline diagnostics available for tooltips without drawing the lint SVG. */
+.sw-editor .cm-editor .cm-lintRange {
+  background: none;
+  text-decoration: none;
+}
+.sw-editor .cm-content {
+  font-size: 14px;
+  line-height: 1.75;
+}
+.sw-editor .cm-content .sw-match {
+  font-size: inherit;
+}
+.sw-editor .cm-editor .cm-gutters {
+  line-height: 1.75;
+  font-size: 14px;
+}
+#workspace .workspace-content:has(.sw-editor) #dirty {
+  display: none;
+}
+#workspace .workspace-content:has(> .sw-editor) #open-import {
+  display: none;
+}
+#workspace article:has(> .sw-editor) > h2,
+#workspace article:has(> .sw-editor) > p.hint {
+  display: none;
+}
+.sw-editor > .sw-bar:first-child {
+  margin-top: 0;
+}
+.sw-editor .sw-bar > .sw-reset {
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  #workspace .workspace-content:has(.sw-editor) .workspace-toolbar {
+    margin-bottom: 8px;
+  }
+  #workspace .workspace-content:has(.sw-editor) article:has(> .sw-editor),
+  #workspace .workspace-content > article.sw-editor {
+    padding: 12px;
+    margin-inline: -6px;
+  }
+  .sw-editor .sw-rules {
+    height: clamp(305px, calc(100dvh - 458px), 660px);
+  }
+  .sw-editor .sw-rules.is-code {
+    height: clamp(340px, calc(100dvh - 460px), 660px);
+  }
+  .sw-editor .sw-node,
+  .sw-editor .sw-rule {
+    padding-inline: 6px;
+  }
+  .sw-editor .sw-bar {
+    margin-block: 8px;
+  }
+  .sw-editor .sw-foot {
+    padding-top: 8px;
+    margin-bottom: 0;
+  }
+  .sw-editor .sw-bar > select {
+    max-width: 112px;
+  }
+  .sw-editor .sw-bar > select[aria-label='新规则组默认位置'] {
+    max-width: 100%;
+  }
+  .sw-editor .sw-grip {
+    width: 36px;
+  }
+  .sw-editor .sw-id small {
+    font-size: 11px;
+  }
+  .sw-editor .sw-bar > .sw-reset {
+    font-size: 12px;
+  }
+  .sw-editor .sw-notice {
+    padding: 8px;
+  }
+}
+
+.sw-editor .sw-bar > select[aria-label='切换规则组'] {
+  width: auto;
+  max-width: min(100%, 300px);
+}
+.sw-dialog.sw-groups {
+  width: min(640px, 96vw);
+}
+.sw-order {
+  max-height: 55dvh;
+  overflow: auto;
+}
+.sw-group-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+  flex-wrap: wrap;
+}
+.sw-group-row strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 100px;
+}
+
+.sw-group-row button {
+  margin: 0;
+}

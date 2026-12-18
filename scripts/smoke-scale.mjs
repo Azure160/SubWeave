@@ -121,31 +121,72 @@ try {
   });
   await step('ruleSearchEditMs', async () => {
     await page.getByRole('link', { name: '分流规则', exact: true }).click();
-    await page.getByText('展开规则 / 编辑', { exact: true }).click();
-    await page.waitForFunction(
-      () =>
-        [...document.querySelectorAll('#rules-view button')].filter(
-          (button) => button.textContent === '应用这一条',
-        ).length === 25,
-    );
+
+    const click = (name) =>
+      page.getByRole('button', { name, exact: true }).first().click();
+    await click('编辑规则');
+    const rows = page.locator('.sw-entry[data-line]');
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 50);
     assert.equal(
-      await page.getByLabel('规则内容', { exact: true }).count(),
-      25,
-      '规则不能一次渲染全部 20000 条',
+      await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .some((r) => r.name.endsWith('/code-editor.js')),
+      ),
+      false,
     );
-    const search = page.getByLabel('查找组内规则', { exact: true });
-    await search.fill('site19999.example.com');
-    await search.press('Tab');
-    assert.equal(await page.getByLabel('规则内容', { exact: true }).count(), 1);
-    const row = page
-      .locator('details')
-      .filter({ has: page.getByLabel('规则内容', { exact: true }) })
-      .last();
-    await row.locator('summary').first().click();
-    await row
+    const find = page.getByLabel('查找组内规则', { exact: true });
+    await find.fill('site19999.example.com');
+    assert.equal(await rows.count(), 1);
+    assert.equal(await rows.first().getAttribute('data-line'), '20000');
+    await click('编辑');
+    await page
       .getByLabel('规则内容', { exact: true })
       .fill('DOMAIN-SUFFIX,updated.example.com,Main');
-    await row.getByRole('button', { name: '应用这一条', exact: true }).click();
+    await click('应用到草稿');
+    // Editing the matched value can take the row out of the filter.
+    // The editor keeps its absolute position on the last page.
+    await page.getByLabel('行号', { exact: true }).fill('1');
+    await click('跳转');
+    await page.getByLabel('选择第 1 行', { exact: true }).check();
+    await page.getByLabel('选择第 3 行', { exact: true }).check();
+    await click('移动 2 行');
+    await page.getByRole('dialog').getByRole('spinbutton').fill('1800');
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: '移动', exact: true })
+      .click();
+    assert.equal(
+      await page.locator('[data-line="1800"] .sw-val').innerText(),
+      'site0.example.com',
+    );
+    await click('撤销');
+    await click('文本');
+    const text = page.locator('.cm-content');
+    await text.waitFor();
+    await text.focus();
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.insertText(
+      'IP-CIDR,10.0.0.0/33,DIRECT\nDOMAIN,error.example,missing-policy\n',
+    );
+    await page.getByText('2 处错误', { exact: true }).waitFor();
+    assert.equal(
+      await page
+        .getByRole('button', { name: '保存草稿', exact: true })
+        .isDisabled(),
+      true,
+    );
+    await click('表格');
+    assert.equal(await page.locator('.sw-entry.sw-line-error').count(), 2);
+    await click('撤销');
+    await page.getByLabel('行号', { exact: true }).fill('20000');
+    await click('跳转');
+    assert.equal(
+      await page.locator('[data-line="20000"] .sw-val').innerText(),
+      'updated.example.com',
+    );
+    await click('保存草稿');
     await ready();
   });
   await page.getByRole('link', { name: '全部订阅', exact: true }).click();

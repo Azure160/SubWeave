@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import appPackage from '../package.json' with { type: 'json' };
 import { EDIT_CATALOG } from './edit-catalog.js';
 import {
   READ_RESOURCES,
@@ -413,7 +414,7 @@ export async function serveMcp(
           ? params.protocolVersion
           : versions[0],
       capabilities: { tools: {} },
-      serverInfo: { name: 'SubWeave', version: '0.3.0' },
+      serverInfo: { name: 'SubWeave', version: appPackage.version },
       instructions: API_CATALOG.workflow,
     });
     return;
