@@ -177,12 +177,14 @@ try {
     .locator('.desk-list')
     .getByRole('link', { name: '分流规则', exact: true })
     .click();
+  await page.getByRole('button', { name: '新建例外规则' }).click();
   await page
-    .getByLabel('本订阅例外规则（每行一条）', { exact: true })
-    .fill('DOMAIN-SUFFIX,private.example,DIRECT');
-  await page
-    .getByRole('button', { name: '添加本订阅例外', exact: true })
+    .locator('.sw-editor')
+    .getByRole('button', { name: '文本', exact: true })
     .click();
+  await page.locator('.cm-content').focus();
+  await page.keyboard.insertText('DOMAIN-SUFFIX,private.example,DIRECT');
+  await page.getByRole('button', { name: '保存草稿', exact: true }).click();
   await ready();
   await page
     .getByRole('button', { name: '← 返回订阅详情', exact: true })
@@ -191,10 +193,12 @@ try {
     .locator('.desk-list')
     .getByRole('link', { name: '客户端设置', exact: true })
     .click();
-  await page.getByText('DNS · 使用通用值', { exact: true }).click();
-  const dns = page
-    .locator('#settings-view details')
-    .filter({ has: page.getByText('DNS · 使用通用值', { exact: true }) });
+  const dnsRow = page
+    .locator('#settings-view .wp-row')
+    .filter({ has: page.getByText('DNS', { exact: true }) });
+  await dnsRow.getByText('使用通用值', { exact: true }).waitFor();
+  await dnsRow.getByRole('button', { name: '编辑', exact: true }).click();
+  const dns = page.locator('#settings-view .wp-panel');
   await dns.getByLabel('设置方式', { exact: true }).selectOption('override');
   await dns
     .getByLabel('DNS 服务器（每行一个）', { exact: true })
@@ -310,9 +314,9 @@ try {
   );
   await sourceCards
     .last()
-    .locator('summary')
+    .locator('[data-drag-source]')
     .first()
-    .dragTo(sourceCards.first().locator('summary').first());
+    .dragTo(sourceCards.first().locator('[data-drag-source]').first());
   assert.equal((await reordered).status(), 200);
   await ready();
   const afterOrder = JSON.parse(

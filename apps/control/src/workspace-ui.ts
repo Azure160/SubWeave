@@ -1,4 +1,40 @@
-export const WORKSPACE_CSS = `#workspace{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px}#workspace aside{align-self:start;position:sticky;top:20px;background:white;border:1px solid #e0e6ef;border-radius:12px;padding:20px 14px}.wordmark{font-size:21px;font-weight:800;text-decoration:none;color:#243652;display:block;padding:4px 10px}.wordmark span{display:block;font-size:11px;letter-spacing:1px;font-weight:400;color:#8694a8}nav{display:grid;gap:5px;margin-top:24px}nav a{padding:10px 12px;border-radius:8px;text-decoration:none;color:#617188;font-size:14px;font-weight:600}nav a small{display:block;font-size:11px;color:#8b97a9;font-weight:400}nav a[aria-current=page]{background:#eef2ff;color:#365ad7}.workspace-toolbar,.toolbar-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.workspace-toolbar h2{font-size:25px;margin:3px 0}.workspace-content{min-width:0}.workspace-toolbar label{font-size:12px;color:#7b8ba0}#dirty{border-bottom:1px solid #e0e6ef;padding-bottom:17px;margin:17px 0}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:16px 0}.stat{background:white;border:1px solid #e0e6ef;border-radius:10px;padding:18px}.stat strong{display:block;font-size:28px}.stat span,.muted{font-size:12px;color:#8291a5}.material-card{padding:18px;border:1px solid #e0e6ef;border-radius:9px;background:white;margin:14px 0}.material-card h3{margin:0 0 6px;font-size:16px}.badge{display:inline-block;font-size:11px;border-radius:5px;padding:3px 8px;background:#eef2ff;color:#546eab;margin:0 6px 6px 0}.badge.custom{background:#eaf7ef;color:#39885a}.notice{font-size:13px;color:#5c7399;padding:12px 15px;background:#f0f5ff;border:1px solid #e1e9fb;border-radius:8px}.notice.warning{background:#fff7eb;border-color:#f1e0bd;color:#8a6c38}.checks{max-height:340px;overflow:auto;border:1px solid #e0e6ef;border-radius:8px;padding:10px 14px;margin:12px 0}.checks fieldset{border:0;border-top:1px solid #e5eaf1;margin:10px 0;padding:10px 0}.checks legend{font-size:12px;color:#7c8ba0}label.check{display:flex;align-items:flex-start;gap:9px;padding:5px 0;margin:6px 0!important}label.check input{width:17px!important;margin:4px 0 0!important;flex-shrink:0}.check span{overflow-wrap:anywhere}.mini-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.node-row{border-top:1px solid #e5eaf1;padding:12px 0}.node-row p{margin:3px 0;font-size:13px}.node-row input{margin:5px 0}form .notice{margin:13px 0}form>button{margin:8px 8px 0 0}.step{border-bottom:1px solid #edf0f5;padding:14px 0}.step a{text-decoration:none;font-weight:600;color:#365ad7}.step p{font-size:13px;color:#7d8ca0;margin:4px 0}#notification{position:sticky;top:12px;z-index:5;background:#fff7e9;border:1px solid #eed8ad;color:#86602d;padding:13px 18px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}input[type=checkbox]{accent-color:#365ad7}article>h2{letter-spacing:-.3px}@media(max-width:950px){#workspace{grid-template-columns:170px minmax(0,1fr);gap:18px}.toolbar-actions{justify-content:flex-start}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){#workspace{display:block}#workspace aside{position:static;padding:12px}nav{display:flex;overflow:auto;margin-top:8px}nav a{white-space:nowrap;padding:7px 9px}nav a small,.wordmark span{display:none}.workspace-toolbar{margin-top:22px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
+export const WORKSPACE_CSS = `#workspace{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px}#workspace aside{align-self:start;position:sticky;top:20px;background:white;border:1px solid #e0e6ef;border-radius:12px;padding:20px 14px}.wordmark{font-size:21px;font-weight:800;text-decoration:none;color:#243652;display:block;padding:4px 10px}.wordmark span{display:block;font-size:11px;letter-spacing:1px;font-weight:400;color:#8694a8}nav{display:grid;gap:5px;margin-top:24px}nav a{padding:10px 12px;border-radius:8px;text-decoration:none;color:#617188;font-size:14px;font-weight:600}nav a small{display:block;font-size:11px;color:#8b97a9;font-weight:400}nav a[aria-current=page]{background:#eef2ff;color:#365ad7}.workspace-toolbar,.toolbar-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.workspace-toolbar h2{font-size:25px;margin:3px 0}.workspace-content{min-width:0}.workspace-toolbar label{font-size:12px;color:#7b8ba0}#dirty{border-bottom:1px solid #e0e6ef;padding-bottom:17px;margin:17px 0}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:16px 0}.stat{background:white;border:1px solid #e0e6ef;border-radius:10px;padding:18px}.stat strong{display:block;font-size:28px}.stat span,.muted{font-size:12px;color:#8291a5}.material-card{padding:18px;border:1px solid #e0e6ef;border-radius:9px;background:white;margin:14px 0}.material-card h3{margin:0 0 6px;font-size:16px}.badge{display:inline-block;font-size:11px;border-radius:5px;padding:3px 8px;background:#eef2ff;color:#546eab;margin:0 6px 6px 0}.badge.custom{background:#eaf7ef;color:#39885a}.notice{font-size:13px;color:#5c7399;padding:12px 15px;background:#f0f5ff;border:1px solid #e1e9fb;border-radius:8px}.notice.warning{background:#fff7eb;border-color:#f1e0bd;color:#8a6c38}.checks{max-height:340px;overflow:auto;border:1px solid #e0e6ef;border-radius:8px;padding:10px 14px;margin:12px 0}.checks fieldset{border:0;border-top:1px solid #e5eaf1;margin:10px 0;padding:10px 0}.checks legend{font-size:12px;color:#7c8ba0}label.check{display:flex;align-items:flex-start;gap:9px;padding:5px 0;margin:6px 0!important}label.check input{width:17px!important;margin:4px 0 0!important;flex-shrink:0}.check span{overflow-wrap:anywhere}.mini-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.node-row{border-top:1px solid #e5eaf1;padding:12px 0}.node-row p{margin:3px 0;font-size:13px}.node-row input{margin:5px 0}form .notice{margin:13px 0}form>button{margin:8px 8px 0 0}.step{border-bottom:1px solid #edf0f5;padding:14px 0}.step a{text-decoration:none;font-weight:600;color:#365ad7}.step p{font-size:13px;color:#7d8ca0;margin:4px 0}#notification{position:sticky;top:12px;z-index:5;background:#fff7e9;border:1px solid #eed8ad;color:#86602d;padding:13px 18px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}input[type=checkbox]{accent-color:#365ad7}article>h2{letter-spacing:-.3px}@media(max-width:950px){#workspace{grid-template-columns:170px minmax(0,1fr);gap:18px}.toolbar-actions{justify-content:flex-start}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){#workspace{display:block}#workspace aside{position:static;padding:12px}nav{display:flex;overflow:auto;margin-top:8px}nav a{white-space:nowrap;padding:7px 9px}nav a small,.wordmark span{display:none}.workspace-toolbar{margin-top:22px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wp-list{container-type:inline-size;min-width:0;overflow-wrap:anywhere;border-radius:14px;background:#fff;color:#263e53}
+.wp-list.wp-editing>:not(.wp-panel),.wp-list [hidden]{display:none!important}
+.wp-list .mini-actions,.wp-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wp-list .wp-bar{margin:16px 0 18px}
+.wp-list .wp-bar input{flex:1 1 180px;max-width:320px;margin:0}
+.wp-list button{margin:0;border-radius:9px;min-height:36px;white-space:normal;max-width:100%}
+.wp-list button.wp-main{background:#00796d;color:white;border-color:#00796d}
+.wp-list button.wp-main:hover{background:#00675e}
+.wp-list .wp-row,.wp-list .material-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:0;border-top:1px solid #e2eaea;border-radius:0;padding:16px 0;margin:0}
+.wp-row .wp-info,.wp-list .material-card>.wp-info{flex:1 1 230px;min-width:0}
+.wp-list .wp-info h3{display:inline;font-size:15px;margin:0 10px 0 0}
+.wp-list .wp-info p{margin:5px 0 0;font-size:13px;color:#607587}
+.wp-list .badge{background:#edf5f4;color:#29655f;margin:3px 6px 0 0;vertical-align:middle}
+.wp-list .wp-head{justify-content:space-between;margin-bottom:18px}
+.wp-head h3{margin:0;font-size:18px;flex:1 1 150px;outline:none}
+.wp-panel{scroll-margin-top:90px;max-width:820px;margin:auto}
+.wp-panel form{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 8px}
+.wp-panel form>:not(button){flex:1 0 100%;min-width:0}
+.wp-panel :is(input,select,textarea):not([type=checkbox]){width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.wp-panel .wp-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px 16px}
+.wp-panel label{min-width:0;margin:0}
+.wp-panel .checks{background:#f7faf9;max-height:280px;margin:8px 0}
+.wp-panel pre{white-space:pre-wrap;overflow:auto;max-height:240px}
+.wp-panel form>button{margin:8px 0 0}
+.wp-panel form>div>button{margin:8px 8px 0 0}
+@container(max-width:480px){.wp-list .material-card,#policies-view .wp-row{align-items:stretch;flex-direction:column}#policies-view .wp-row .wp-info,.wp-list .material-card>.wp-info{flex:auto}.wp-list button{font-size:13px;padding:8px 11px;min-height:40px}.wp-list .wp-bar input{max-width:none;flex-basis:100%}}
+.wp-list .wp-row:has(.mini-actions>button:only-child){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.wp-list .wp-row .hint{margin:4px 0 0}
+.wp-list .wp-row .wp-info{min-width:0}
+.wp-members{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 8px}
+.wp-panel .wp-members form{display:contents}
+.wp-members>input{order:1;margin:0}
+.wp-members form>.checks,.wp-members form>.checks~*{order:2}
+.wp-members form>:not(button){min-width:0;flex-basis:100%}
+
+`;
 
 /** Task-oriented UI adapter; project draft and network/security remain in app.js. */
 export const WORKSPACE_JS = String.raw`
@@ -934,9 +970,9 @@ export function mountWorkspace(ctx) {
               ' 条。',
           );
           if (preview.diff.added || preview.diff.removed) {
-            const detail = el('details');
+            const detail = el('div');
             detail.append(
-              el('summary', '查看变化样例'),
+              el('h3', '变化样例'),
               el(
                 'pre',
                 [
@@ -948,10 +984,10 @@ export function mountWorkspace(ctx) {
             result.append(detail);
           }
         }
-        const sample = el('details');
+        const sample = el('div');
         sample.append(
           el(
-            'summary',
+            'h3',
             '查看前 ' + preview.sample.length + ' 条（已映射到本地出口）',
           ),
           el('pre', preview.sample.map(line).join('\n')),
@@ -997,15 +1033,118 @@ export function mountWorkspace(ctx) {
     );
     host.append(f);
   }
+  // Replace only this list while editing. Keep its search and scroll state,
+  // but dispose the form on close so it can never submit for another scope.
+  function panelAction(list, label, title, draw) {
+    const trigger = el('button', label, 'secondary');
+    trigger.type = 'button';
+    trigger.onclick = () => {
+      if (list.classList.contains('wp-editing')) return;
+      const panel = el('section', undefined, 'wp-panel');
+      const head = el('div', undefined, 'wp-head');
+      const back = el('button', '返回列表', 'secondary');
+      back.type = 'button';
+      const heading = el('h3', title);
+      heading.tabIndex = -1;
+      head.append(heading, back);
+      panel.append(head);
+      const top = window.scrollY;
+      const close = () => {
+        if (
+          [...pendingForms].some((form) => panel.contains(form)) &&
+          !confirm('放弃尚未保存的修改？')
+        )
+          return;
+        panel.remove();
+        list.classList.remove('wp-editing');
+        discardFormsWithin(panel);
+        trigger.focus({ preventScroll: true });
+        window.scrollTo(0, top);
+      };
+      back.onclick = close;
+      draw(panel);
+      for (const form of panel.querySelectorAll('form')) {
+        const cancel = form.querySelector('button[type=submit] + button');
+        if (cancel) cancel.onclick = close;
+      }
+      list.append(panel);
+      list.classList.add('wp-editing');
+      heading.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: 'start' });
+    };
+    return trigger;
+  }
+  function panelList(host, title, description) {
+    const list = article(host, title, description);
+    list.classList.add('wp-list');
+    const bar = el('div', undefined, 'mini-actions wp-bar');
+    list.append(bar);
+    return { list, bar };
+  }
+  function summaryRow(host, title, summary, state) {
+    const row = el('div', undefined, 'wp-row');
+    const info = el('div', undefined, 'wp-info');
+    const actions = el('div', undefined, 'mini-actions');
+    info.append(el('h3', title));
+    if (state) info.append(el('span', state, 'badge'));
+    if (summary) info.append(el('p', summary, 'hint'));
+    row.append(info, actions);
+    host.append(row);
+    return actions;
+  }
+  function searchList(list, bar, label) {
+    const rows = [...list.querySelectorAll('.wp-row,.material-card')];
+    if (rows.length < 8) return;
+    const search = el('input');
+    search.type = 'search';
+    search.placeholder = label;
+    search.setAttribute('aria-label', label);
+    const empty = el('p', '没有匹配项', 'hint');
+    empty.hidden = true;
+    empty.role = 'status';
+    list.append(empty);
+    const entries = rows.map((row) => [
+      row,
+      [...row.querySelector('.wp-info').children]
+        .map((c) => c.textContent)
+        .join(' ')
+        .toLowerCase(),
+    ]);
+    search.oninput = () => {
+      const query = search.value.trim().toLowerCase();
+      for (const [row, text] of entries) row.hidden = !text.includes(query);
+      for (const section of list.querySelectorAll(
+        ':scope > section:not(.wp-panel)',
+      ))
+        section.hidden = !section.querySelector('.material-card:not([hidden])');
+      empty.hidden = rows.some((row) => !row.hidden);
+    };
+    bar.prepend(search);
+  }
   function rules() {
     const host = q('#rules-view');
     host.replaceChildren();
     const r = resolve(),
-      a = article(
+      { list: a, bar } = panelList(
         host,
         '规则分组与顺序',
-        '从上到下匹配。组内保留原始顺序，统一 MATCH 在最后。',
+        '从上到下匹配，未命中时使用兜底出口。',
       );
+    const create = ctx.openRules
+      ? button('新建规则组', () =>
+          ctx.openRules({
+            targets: groupOptions(),
+            common: currentVersion().common,
+          }),
+        )
+      : panelAction(a, '新建规则组', '新建规则组', ruleForm);
+    create.classList.add('wp-main');
+    bar.append(
+      create,
+      panelAction(a, '添加在线规则', '添加在线规则', (panel) =>
+        onlineRuleForm(panel),
+      ),
+    );
     if (!ctx.composition) {
       note(
         a,
@@ -1053,8 +1192,8 @@ export function mountWorkspace(ctx) {
             ),
         );
         if (unused.length) {
-          const manage = el('details');
-          manage.append(el('summary', '管理未引用的路由方案'));
+          const manage = el('div');
+          manage.append(el('h3', '未引用的路由方案'));
           for (const item of unused) {
             const actions = el('div', undefined, 'mini-actions');
             actions.append(
@@ -1074,22 +1213,19 @@ export function mountWorkspace(ctx) {
         }
       }
     }
+    const byGroup = new Map(doc().trafficRuleGroups.map((g) => [g.id, g]));
     const ordered = r.routingPlan
       ? r.trafficRuleGroupIds
       : [
           ...r.trafficRuleGroupIds.filter(
-            (id) =>
-              doc().trafficRuleGroups.find((g) => g.id === id)?.origin ===
-              'custom',
+            (id) => byGroup.get(id)?.origin === 'custom',
           ),
           ...r.trafficRuleGroupIds.filter(
-            (id) =>
-              doc().trafficRuleGroups.find((g) => g.id === id)?.origin !==
-              'custom',
+            (id) => byGroup.get(id)?.origin !== 'custom',
           ),
         ];
-    const library = el('details');
-    library.append(el('summary', '添加 / 管理未启用的规则组'));
+    const library = el('section');
+    library.append(el('h3', '未启用的规则组'));
     const privatelyUsed = new Set(
       ctx.composition
         ? doc()
@@ -1109,19 +1245,18 @@ export function mountWorkspace(ctx) {
       note(a, '旧式自有规则先于下列规则组。完整生效顺序可在预览中核对。');
     if (r.trafficRuleSourceIds.length)
       note(a, '旧式独立名单按兼容规则插入；建议逐步迁入命名规则组。');
+    const selected = new Set(ordered);
     const listedGroups = [
-      ...ordered
-        .map((id) => doc().trafficRuleGroups.find((g) => g.id === id))
-        .filter(Boolean),
-      ...(ctx.composition && !currentVersion().common
-        ? []
-        : doc().trafficRuleGroups.filter(
-            (g) =>
-              !ordered.includes(g.id) &&
-              (!ctx.composition ||
-                g.ownerProfileId === profile() ||
-                (!g.ownerProfileId && !privatelyUsed.has(g.id))),
-          )),
+      ...ordered.map((id) => byGroup.get(id)).filter(Boolean),
+      ...doc().trafficRuleGroups.filter(
+        (g) =>
+          !selected.has(g.id) &&
+          (!ctx.composition ||
+            g.ownerProfileId === profile() ||
+            (currentVersion().common &&
+              !g.ownerProfileId &&
+              !privatelyUsed.has(g.id))),
+      ),
     ];
     const editable = listedGroups.filter(
       (g) => !g.clientProvider && !g.onlineSourceId && !g.sourceIds.length,
@@ -1130,30 +1265,23 @@ export function mountWorkspace(ctx) {
       const orderButton = button('调整组顺序', () =>
         ctx.openOrder(
           a,
-          listedGroups.filter((g) => ordered.includes(g.id)),
+          listedGroups.filter((g) => selected.has(g.id)),
           !!r.routingPlan,
         ),
       );
-      a.append(orderButton);
+      bar.append(orderButton);
     }
+    let position = 0;
+    const onlineSources = new Map(
+      doc().trafficRuleSources.map((s) => [s.id, s]),
+    );
     for (const group of listedGroups) {
-      const active = ordered.includes(group.id) && group.enabled;
+      const active = selected.has(group.id) && group.enabled;
       const card = el('div', undefined, 'material-card');
-      card.append(
-        el(
-          'h3',
-          (active
-            ? String(
-                ordered
-                  .filter((id) =>
-                    doc().trafficRuleGroups.some(
-                      (g) => g.id === id && g.enabled,
-                    ),
-                  )
-                  .indexOf(group.id) + 1,
-              ) + ' · '
-            : '') + group.name,
-        ),
+      const info = el('div', undefined, 'wp-info');
+      card.append(info);
+      info.append(
+        el('h3', (active ? String(++position) + ' · ' : '') + group.name),
         el(
           'span',
           group.origin === 'custom'
@@ -1177,20 +1305,34 @@ export function mountWorkspace(ctx) {
           'badge',
         ),
       );
-      if (!group.enabled) card.append(el('span', '全局停用', 'badge'));
+      const provider =
+        group.clientProvider ?? onlineSources.get(group.onlineSourceId);
+      if (provider)
+        info.append(
+          el(
+            'p',
+            '出口：' +
+              (provider.targetBuiltIn ??
+                policy(provider.targetGroupId)?.name ??
+                '未指定') +
+              (group.clientProvider
+                ? ' · 每 ' + provider.interval + ' 秒更新'
+                : ''),
+            'hint',
+          ),
+        );
+      if (!group.enabled) info.append(el('span', '全局停用', 'badge'));
       const tools = el('div', undefined, 'mini-actions');
       tools.append(
-        button(
-          ordered.includes(group.id) ? '从此版本禁用' : '在此版本启用',
-          () =>
-            command('select-rule-groups', {
-              ids: ordered.includes(group.id)
-                ? r.trafficRuleGroupIds.filter((id) => id !== group.id)
-                : [...r.trafficRuleGroupIds, group.id],
-            }),
+        button(selected.has(group.id) ? '禁用' : '启用', () =>
+          command('select-rule-groups', {
+            ids: selected.has(group.id)
+              ? r.trafficRuleGroupIds.filter((id) => id !== group.id)
+              : [...r.trafficRuleGroupIds, group.id],
+          }),
         ),
       );
-      if (!ordered.includes(group.id))
+      if (!selected.has(group.id))
         tools.append(
           button('删除未引用规则组', () => {
             if (
@@ -1201,7 +1343,7 @@ export function mountWorkspace(ctx) {
               return command('delete-rule-group', { id: group.id });
           }),
         );
-      if (r.routingPlan && active) {
+      if (r.routingPlan && active && ordered.length > 1) {
         const handle = el('span', '↕ 拖动排序', 'badge');
         handle.draggable = true;
         handle.ondragstart = (event) =>
@@ -1238,7 +1380,7 @@ export function mountWorkspace(ctx) {
         };
         tools.prepend(handle);
       }
-      if (ordered.includes(group.id))
+      if (!ctx.openOrder && selected.has(group.id))
         for (const [label, delta] of [
           ['上移', -1],
           ['下移', 1],
@@ -1275,23 +1417,13 @@ export function mountWorkspace(ctx) {
       card.append(tools);
       if (
         (group.onlineSourceId || group.clientProvider) &&
-        ordered.includes(group.id)
+        selected.has(group.id)
       ) {
-        const d = el('details');
-        d.append(
-          el(
-            'summary',
-            group.clientProvider ? '编辑客户端清单' : '查看来源 / 预览更新',
+        tools.prepend(
+          panelAction(a, '编辑来源', '在线规则 · ' + group.name, (panel) =>
+            onlineRuleForm(panel, group),
           ),
         );
-        let drawn = false;
-        d.ontoggle = () => {
-          if (d.open && !drawn) {
-            drawn = true;
-            onlineRuleForm(d, group);
-          }
-        };
-        card.append(d);
       } else if (
         !group.sourceIds.length &&
         !group.clientProvider &&
@@ -1312,180 +1444,150 @@ export function mountWorkspace(ctx) {
           edit.className = '';
           tools.prepend(edit);
         }
-        if (!ctx.openRules) ruleForm(card, group);
+        if (!ctx.openRules)
+          tools.prepend(
+            panelAction(a, '编辑规则', group.name, (panel) =>
+              ruleForm(panel, group),
+            ),
+          );
         const count = group.ruleCount ?? group.rules?.length ?? 0;
-        if (ordered.includes(group.id) && count > 1) {
-          const split = el('form'),
-            after = input('在第几条规则后拆分', '', 'number'),
-            name = input('拆出规则组名称', group.name + ' · 后半段');
-          after.control.min = '1';
-          after.control.max = String(count - 1);
-          after.control.required = true;
-          split.append(after.wrap, name.wrap);
-          submit(split, '拆成两个相邻规则组', () =>
-            command('split-rule-group', {
-              id: group.id,
-              after: Number(after.control.value),
-              name: name.control.value,
+        if (selected.has(group.id) && count > 1) {
+          tools.append(
+            panelAction(a, '拆分规则组', '拆分 · ' + group.name, (panel) => {
+              const split = el('form'),
+                after = input('在第几条规则后拆分', '', 'number'),
+                name = input('拆出规则组名称', group.name + ' · 后半段');
+              after.control.min = '1';
+              after.control.max = String(count - 1);
+              after.control.required = true;
+              name.control.required = true;
+              note(
+                panel,
+                '共 ' +
+                  count +
+                  ' 条，拆分后两组将按原顺序启用，原组保留在未启用列表。',
+              );
+              split.append(after.wrap, name.wrap);
+              submit(split, '拆成两个相邻规则组', () =>
+                command('split-rule-group', {
+                  id: group.id,
+                  after: Number(after.control.value),
+                  name: name.control.value,
+                }),
+              );
+
+              panel.append(split);
             }),
           );
-          const open = el('button', '拆分规则组', 'secondary');
-          open.type = 'button';
-          open.onclick = () => {
-            split.hidden = false;
-            open.hidden = true;
-            after.control.focus();
-          };
-          split.hidden = true;
-          split.lastElementChild.addEventListener('click', () => {
-            split.hidden = true;
-            open.hidden = false;
-          });
-          tools.append(open);
-          card.append(split);
         }
-      } else
-        note(
-          card,
-          'URL 模板只取规则匹配条件，并强制使用本地目标。高级配置中可修改地址、缓存和格式。',
-        );
+      }
       (active ? a : library).append(card);
     }
-    if (!doc().trafficRuleGroups.length)
-      note(
-        a,
-        '旧项目继续按原自有规则与名单生效，可逐步整理为分组，不强制迁移。',
-      );
-    a.append(
-      el(
-        'p',
-        '统一兜底：' +
-          doc()
-            .trafficRules.filter(
-              (rule) =>
-                r.trafficRuleIds.includes(rule.id) && rule.matcher === 'MATCH',
-            )
-            .map(line)
-            .join('；'),
-        'hint',
-      ),
-    );
+    if (!position) note(a, '尚无启用的规则组，可新建规则组或添加在线规则。');
     const final = doc().trafficRules.find(
       (rule) => rule.matcher === 'MATCH' && r.trafficRuleIds.includes(rule.id),
     );
-    const fallbackForm = el('form'),
-      fallback = select(
-        '未匹配时的出口',
-        targets().slice(1),
-        final?.targetGroupId ?? final?.targetBuiltIn,
-      );
-    fallbackForm.append(fallback.wrap);
-    submit(fallbackForm, '保存本版兜底', () =>
-      command('save-routing-fallback', { target: fallback.control.value }),
+    const fallbackActions = summaryRow(
+      a,
+      '兜底出口',
+      final
+        ? (final.targetBuiltIn ?? policy(final.targetGroupId)?.name ?? '未指定')
+        : '未设置',
+      'MATCH',
     );
-    a.append(fallbackForm, library);
-    const onlineHost = article(
-      host,
-      '添加公开在线规则',
-      '选择由服务器或客户端更新清单。新规则默认排在现有规则之后、兜底之前。',
+    fallbackActions.append(
+      panelAction(a, '编辑兜底', '兜底出口', (panel) => {
+        const fallbackForm = el('form'),
+          fallback = select(
+            '未匹配时的出口',
+            targets().slice(1),
+            final?.targetGroupId ?? final?.targetBuiltIn,
+          );
+        fallbackForm.append(fallback.wrap);
+        submit(fallbackForm, '保存本版兜底', () =>
+          command('save-routing-fallback', { target: fallback.control.value }),
+        );
+        panel.append(fallbackForm);
+      }),
     );
-    const onlineDetails = el('details');
-    onlineDetails.append(el('summary', '接入在线域名 / IP / 规则方案'));
-    let onlineDrawn = false;
-    onlineDetails.ontoggle = () => {
-      if (onlineDetails.open && !onlineDrawn) {
-        onlineDrawn = true;
-        onlineRuleForm(onlineDetails);
-      }
-    };
-    onlineHost.append(onlineDetails);
-    const add = article(
-      host,
-      '添加自定义覆盖规则',
-      '按组整理例外，不需要改动上千条基础规则。组内不允许 MATCH。',
-    );
-    if (ctx.openRules)
-      add.append(
-        button('新建规则组', () =>
-          ctx.openRules({
-            targets: groupOptions(),
-            common: currentVersion().common,
-          }),
-        ),
-      );
-    else ruleForm(add);
+    if (library.childElementCount > 1) a.append(library);
+    searchList(a, bar, '搜索规则组或出口');
   }
   function policyGroups() {
     const host = q('#policies-view');
     host.replaceChildren();
-    const policies = article(
+    const { list: policies, bar } = panelList(
       host,
-      '本地策略组',
-      ctx.composition && currentVersion().common
-        ? '这里编辑通用策略。输出订阅会先筛选节点，再计算组成员；保存不立即更新订阅。'
-        : '仅对当前订阅调整；未调整的组继续使用通用定义。',
+      '策略组',
+      currentVersion().common
+        ? '通用策略由订阅继承，成员按各订阅的节点范围计算。'
+        : '修改只影响当前订阅。',
     );
-    for (const g of groups()) {
-      const d = el('details');
+    const add = panelAction(policies, '新建策略组', '新建策略组', (panel) =>
+      policyForm(panel),
+    );
+    add.classList.add('wp-main');
+    bar.append(add);
+    const types = {
+      select: '手动选择',
+      'url-test': '自动测速',
+      fallback: '故障切换',
+      'load-balance': '负载均衡',
+    };
+    const items = groups();
+    if (!items.length)
+      note(policies, '还没有策略组。新建后可在分流规则中选择它作为出口。');
+    for (const g of items) {
       const hasOverride = currentVersion()?.policyGroupOverrides?.some(
         (item) => item.id === g.id,
       );
-      d.append(
-        el(
-          'summary',
-          g.name +
-            ' · ' +
-            g.type +
-            (hasOverride ? ' · 本版覆盖' : ' · 共享定义'),
+      const parts = [types[g.type] ?? g.type];
+      for (const [key, label] of [
+        ['nodeIds', '个节点'],
+        ['groupIds', '个策略组'],
+        ['sourceIds', '个动态来源'],
+        ['builtIns', '个内置出口'],
+      ])
+        if (g[key]?.length) parts.push(g[key].length + ' ' + label);
+      const actions = summaryRow(
+        policies,
+        g.name,
+        parts.join(' · '),
+        hasOverride ? '本版覆盖' : currentVersion().common ? '通用' : '继承',
+      );
+      actions.append(
+        panelAction(policies, '编辑', '编辑策略组 · ' + g.name, (panel) =>
+          policyForm(panel, g),
         ),
       );
-      let drawn = false;
-      d.ontoggle = () => {
-        if (d.open && !drawn) {
-          drawn = true;
-          policyForm(d, g);
-          const actions = el('div', undefined, 'mini-actions');
-          if (hasOverride)
-            actions.append(
-              button('移除本版覆盖', () => {
-                if (confirm('恢复使用共享策略定义？仅影响当前版本草稿。'))
-                  return command('reset-policy-group', { id: g.id });
-              }),
-            );
-          actions.append(
-            button(
-              ctx.composition && !currentVersion().common
-                ? '从本订阅排除此组'
-                : '删除策略组',
-              () => {
-                if (
-                  confirm(
-                    ctx.composition && !currentVersion().common
-                      ? '只从本订阅排除此组？如果路由或其他组仍引用它，更新检查会提示修复。'
-                      : '删除策略组「' +
-                          g.name +
-                          '」？若仍有规则或策略引用会拒绝。',
-                  )
-                )
-                  return command('delete-policy-group', { id: g.id });
-              },
-            ),
-          );
-          d.append(actions);
-        }
-      };
-      policies.append(d);
+      if (hasOverride)
+        actions.append(
+          button('移除本版覆盖', () => {
+            if (confirm('恢复使用共享策略定义？仅影响当前版本草稿。'))
+              return command('reset-policy-group', { id: g.id });
+          }),
+        );
+      actions.append(
+        button(
+          ctx.composition && !currentVersion().common
+            ? '从本订阅排除此组'
+            : '删除策略组',
+          () => {
+            if (
+              confirm(
+                ctx.composition && !currentVersion().common
+                  ? '只从本订阅排除此组？如果路由或其他组仍引用它，更新检查会提示修复。'
+                  : '删除策略组「' +
+                      g.name +
+                      '」？若仍有规则或策略引用会拒绝。',
+              )
+            )
+              return command('delete-policy-group', { id: g.id });
+          },
+        ),
+      );
     }
-    const d = el('details');
-    d.append(el('summary', '＋ 新建策略组'));
-    let drawn = false;
-    d.ontoggle = () => {
-      if (d.open && !drawn) {
-        drawn = true;
-        policyForm(d);
-      }
-    };
-    policies.append(d);
+    searchList(policies, bar, '搜索策略组或类型');
   }
   function policyForm(host, g) {
     const f = el('form'),
@@ -1506,10 +1608,19 @@ export function mountWorkspace(ctx) {
         'url',
       ),
       interval = input('检测间隔（秒）', g?.interval ?? 300, 'number');
-    f.append(name.wrap, type.wrap, url.wrap, interval.wrap);
-    const dynamic = el('details'),
+    const base = el('div', undefined, 'wp-fields');
+    base.append(name.wrap, type.wrap, url.wrap, interval.wrap);
+    const detection = () => {
+      url.wrap.hidden = interval.wrap.hidden = type.control.value === 'select';
+      url.control.disabled = interval.control.disabled = url.wrap.hidden;
+    };
+    type.control.onchange = detection;
+    detection();
+    name.control.required = true;
+    f.append(base);
+    const dynamic = el('div'),
       sourceChecks = [];
-    dynamic.append(el('summary', '动态加入来源节点'));
+    dynamic.append(el('h3', '动态加入来源节点'));
     for (const source of doc().sources) {
       const c = check(
         source.name + '（包含之后新增的节点）',
@@ -1526,6 +1637,8 @@ export function mountWorkspace(ctx) {
     f.append(dynamic);
     const box = el('div', undefined, 'checks'),
       members = [];
+    const nodeIds = new Set(g?.nodeIds);
+    const availableNodes = new Set();
     for (const v of ['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS']) {
       const c = check(v, g?.builtIns?.includes(v));
       members.push(['built-in', v, c.control, v]);
@@ -1544,15 +1657,45 @@ export function mountWorkspace(ctx) {
         const label =
             source.nodeNames?.[node.id] ??
             (source.namePrefix ?? '') + node.name,
-          c = check(label, g?.nodeIds?.includes(node.id));
+          c = check(label, nodeIds.has(node.id));
+        availableNodes.add(node.id);
         members.push(['node', node.id, c.control, label]);
         box.append(c.wrap);
       }
-    f.append(box);
-    const first = select('默认出口（仅选择已勾选成员）', [
-      ['', '保留原顺序 / 自动追加'],
-      ...members.map(([kind, id, , label]) => [kind + ':' + id, label]),
-    ]);
+    const find = el('input');
+    find.type = 'search';
+    find.placeholder = '搜索节点、策略组或内置出口';
+    find.setAttribute('aria-label', find.placeholder);
+    const count = el('p', undefined, 'hint');
+    const filter = () => {
+      const text = find.value.trim().toLowerCase();
+      let visible = 0,
+        selected = 0;
+
+      for (const [, , control, label] of members) {
+        control.parentElement.hidden = !label.toLowerCase().includes(text);
+        if (!control.parentElement.hidden) visible++;
+        if (control.checked) selected++;
+      }
+      count.textContent =
+        '固定成员 · 已选 ' + selected + ' 项，匹配 ' + visible + ' 项';
+    };
+    find.oninput = filter;
+    f.append(count, box);
+    const first = select('默认出口', []);
+    const choices = () => {
+      const previous = first.control.value;
+      const options = document.createDocumentFragment();
+      options.append(new Option('保留原顺序 / 自动追加', ''));
+      for (const [kind, id, c, label] of members)
+        if (c.checked) options.append(new Option(label, kind + ':' + id));
+      first.control.replaceChildren(options);
+      first.control.value = previous;
+      if (first.control.selectedIndex < 0) first.control.selectedIndex = 0;
+      filter();
+    };
+    box.onchange = choices;
+    choices();
     f.append(first.wrap);
     const shared = check(
       '同时修改共享定义（未单独覆盖的其他版本也会变）',
@@ -1569,10 +1712,7 @@ export function mountWorkspace(ctx) {
         keys = chosen.map(([kind, id]) => kind + ':' + id);
       if (first.control.value && !keys.includes(first.control.value))
         throw new Error('默认出口必须是已选成员');
-      const unseen =
-        g?.nodeIds?.filter(
-          (id) => !members.some(([kind, nid]) => kind === 'node' && nid === id),
-        ) ?? [];
+      const unseen = g?.nodeIds?.filter((id) => !availableNodes.has(id)) ?? [];
       return command('save-policy-group', {
         ...(g ? { id: g.id } : {}),
         editShared: shared.control.checked,
@@ -1607,7 +1747,9 @@ export function mountWorkspace(ctx) {
         },
       });
     });
-    host.append(f);
+    const membersEditor = el('div', undefined, 'wp-members');
+    membersEditor.append(f, find);
+    host.append(membersEditor);
   }
   function preview() {
     const host = q('#preview-view');
@@ -1660,7 +1802,7 @@ export function mountWorkspace(ctx) {
     if (ctx.composition) return compositionSettings();
     const host = q('#settings-view');
     host.replaceChildren();
-    const a = article(
+    const { list: a, bar } = panelList(
       host,
       '客户端设置',
       '从基础版本继承；本版可以单独覆盖或移除。不会写回导入的原文件。',
@@ -1745,7 +1887,6 @@ export function mountWorkspace(ctx) {
       host.append(f);
     };
     for (const key of keys) {
-      const d = el('details');
       const status = (p.removeSettings ?? []).includes(key)
         ? '已移除'
         : Object.hasOwn(p.settings ?? {}, key)
@@ -1753,33 +1894,33 @@ export function mountWorkspace(ctx) {
           : Object.hasOwn(resolved, key)
             ? '继承'
             : '未配置';
-      d.append(el('summary', (labels[key] ?? key) + ' · ' + status));
-      d.ontoggle = () => {
-        if (d.open && !d.querySelector('form')) editor(d, key);
-      };
-      a.append(d);
+      const title = labels[key] ?? key;
+      summaryRow(a, title, key, status).append(
+        panelAction(a, '编辑', title, (panel) => editor(panel, key)),
+      );
     }
-    const extra = el('details');
-    extra.append(el('summary', '添加其他客户端字段'));
-    extra.ontoggle = () => {
-      if (extra.open && !extra.querySelector('form')) editor(extra);
-    };
-    a.append(extra);
+    bar.append(
+      panelAction(a, '新增字段', '新增客户端字段', (panel) => editor(panel)),
+    );
+    searchList(a, bar, '搜索客户端字段');
   }
   function compositionSettings() {
     const host = q('#settings-view');
     host.replaceChildren();
     const p = currentVersion(),
       values = resolve().settings;
-    const a = article(
+    const { list: a, bar } = panelList(
       host,
       p.common ? '通用客户端设置' : '本订阅客户端设置',
       p.common
         ? '供所有未单独设置的订阅使用。保存只修改配置，更新订阅后才生效。'
         : '只覆盖需要不同的字段；其他字段继续使用通用值。',
     );
-    if (!p.common)
-      a.append(
+    if (
+      !p.common &&
+      (Object.keys(p.settings ?? {}).length || p.removeSettings?.length)
+    )
+      bar.append(
         button('恢复全部通用设置', () => {
           if (
             confirm(
@@ -1813,7 +1954,9 @@ export function mountWorkspace(ctx) {
           ? 'override'
           : (p.removeSettings ?? []).includes(key)
             ? 'remove'
-            : 'inherit',
+            : p.common
+              ? 'override'
+              : 'inherit',
       );
       f.append(operation.wrap);
       const fields = el('div');
@@ -1979,52 +2122,52 @@ export function mountWorkspace(ctx) {
       );
       container.append(f);
     };
-    for (const [key, title] of Object.entries(keys)) {
-      const d = el('details'),
-        state = (p.removeSettings ?? []).includes(key)
-          ? '已移除'
-          : Object.hasOwn(p.settings ?? {}, key)
-            ? p.common
-              ? '已设置'
-              : '本订阅单独设置'
-            : Object.hasOwn(values, key)
-              ? '使用通用值'
-              : '未设置';
-      d.append(el('summary', title + ' · ' + state));
-      let drawn = false;
-      d.ontoggle = () => {
-        if (d.open && !drawn) {
-          drawn = true;
-          editor(d, key);
-        }
-      };
-      a.append(d);
-    }
-    const extra = el('details');
-    extra.append(el('summary', '其他字段与高级设置'));
-    let drawn = false;
-    extra.ontoggle = () => {
-      if (!extra.open || drawn) return;
-      drawn = true;
-      for (const key of Object.keys(values).filter(
-        (item) => !Object.hasOwn(keys, item),
-      )) {
-        const d = el('details');
-        d.append(el('summary', key));
-        let shown = false;
-        d.ontoggle = () => {
-          if (d.open && !shown) {
-            shown = true;
-            editor(d, key, true);
-          }
-        };
-        extra.append(d);
+    const extraKeys = [
+      ...new Set([
+        ...Object.keys(values),
+        ...Object.keys(p.settings ?? {}),
+        ...(p.removeSettings ?? []),
+      ]),
+    ].filter((key) => !Object.hasOwn(keys, key));
+    for (const key of [...Object.keys(keys), ...extraKeys]) {
+      const advanced = !Object.hasOwn(keys, key);
+      const title = advanced ? key : keys[key];
+      const state = (p.removeSettings ?? []).includes(key)
+        ? '已移除'
+        : Object.hasOwn(p.settings ?? {}, key)
+          ? p.common
+            ? '已设置'
+            : '本订阅单独设置'
+          : Object.hasOwn(values, key)
+            ? '使用通用值'
+            : '未设置';
+      const value = values[key];
+      let summary = advanced ? '高级字段' : key;
+      if (!advanced && Object.hasOwn(values, key)) {
+        if (typeof value === 'boolean') summary = value ? '已开启' : '已关闭';
+        else if (typeof value === 'number') summary = String(value);
+        else if (key === 'mode')
+          summary =
+            { rule: '规则模式', global: '全局模式', direct: '直连模式' }[
+              value
+            ] ?? key;
+        else if (typeof value?.enable === 'boolean')
+          summary = value.enable ? '已开启' : '已关闭';
       }
+      summaryRow(a, title, summary, state).append(
+        panelAction(a, '编辑', title, (panel) => editor(panel, key, advanced)),
+      );
+    }
+    const add = panelAction(a, '新增字段', '新增客户端字段', (extra) => {
       const f = el('form'),
         key = input('其他字段名'),
         value = area('字段值（JSON）', 'null', 4);
       f.append(key.wrap, value.wrap);
       submit(f, '保存高级字段', () => {
+        const field = key.control.value.trim();
+        if (!field) throw new Error('请填写字段名');
+        if (Object.hasOwn(keys, field) || extraKeys.includes(field))
+          throw new Error('此字段已存在，请返回列表编辑。');
         let parsed;
         try {
           parsed = JSON.parse(value.control.value);
@@ -2032,14 +2175,16 @@ export function mountWorkspace(ctx) {
           throw new Error('字段值不是有效 JSON');
         }
         return command('save-client-setting', {
-          key: key.control.value,
+          key: field,
           mode: 'override',
           value: parsed,
         });
       });
       extra.append(f);
-    };
-    a.append(extra);
+    });
+    add.classList.add('wp-main');
+    bar.prepend(add);
+    searchList(a, bar, '搜索字段名称或状态');
   }
   function render() {
     if (!doc()) return;

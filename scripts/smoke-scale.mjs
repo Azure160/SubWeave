@@ -119,6 +119,31 @@ try {
       .click();
     await ready();
   });
+  await step('workspacePanelsMs', async () => {
+    for (const [name, id] of [
+      ['策略组', 'policies'],
+      ['客户端设置', 'settings'],
+    ]) {
+      await page.getByRole('link', { name, exact: true }).click();
+      const list = page.locator('#' + id + '-view .wp-list');
+      await list.waitFor();
+      assert.equal(await list.locator('details, form').count(), 0);
+      await list
+        .getByRole('button', { name: '编辑', exact: true })
+        .first()
+        .click();
+      const panel = list.locator('.wp-panel');
+      await panel.waitFor();
+      assert.equal(await panel.locator('form').count(), 1);
+      if (id === 'policies') {
+        await panel.getByRole('searchbox').fill('N998');
+        assert.equal(await panel.locator('.checks label:visible').count(), 1);
+        assert.equal(await page.locator('#dirty').isVisible(), false);
+      }
+      await panel.getByRole('button', { name: '返回列表' }).click();
+      assert.equal(await list.locator('form').count(), 0);
+    }
+  });
   await step('ruleSearchEditMs', async () => {
     await page.getByRole('link', { name: '分流规则', exact: true }).click();
 
