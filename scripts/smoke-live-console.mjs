@@ -340,6 +340,21 @@ try {
   await page.waitForFunction(() => !document.querySelector('#reload').disabled);
   await follow.waitFor();
   assert.equal(await follow.isChecked(), true);
+  // A local save must advance the polling baseline without a second confirmation.
+  const saved = await api('/api/console-state?view=changes&fresh=1');
+  const pollAfterFocus = async () => {
+    const nextPoll = page.waitForResponse(
+      '**/api/console-state?*view=changes*',
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    return nextPoll;
+  };
+  const afterSave = await pollAfterFocus();
+  assert.equal((await afterSave.json()).revision, saved.data.revision);
+  const subsequent = await pollAfterFocus();
+  assert.equal(await page.locator('#remote-changes').isVisible(), false);
+  assert.equal(await page.locator('#review-changes').isVisible(), false);
+  assert.equal((await subsequent.json()).unchanged, true);
   await page
     .getByRole('button', { name: '← 返回订阅详情', exact: true })
     .click();

@@ -214,6 +214,13 @@ function stateDigest(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
+// History belongs to the detail view and is absent from polling snapshots.
+function publicationDigest({
+  publications,
+}: Awaited<ReturnType<typeof readPublicationsState>>) {
+  return stateDigest({ publications });
+}
+
 function json(response: ServerResponse, status: number, value: unknown): void {
   response.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
@@ -826,7 +833,9 @@ export function createControlServer(options: ControlServerOptions): Server {
                   ...(url.searchParams.has('baseline')
                     ? {
                         sourceDigest: stateDigest(snapshot.sources),
-                        publicationDigest: stateDigest(snapshot.publications),
+                        publicationDigest: publicationDigest(
+                          snapshot.publications,
+                        ),
                       }
                     : {}),
                 }
@@ -1535,7 +1544,7 @@ export function createControlServer(options: ControlServerOptions): Server {
           (await readCommittedProject()).document,
           selected,
         );
-        response.setHeader('x-state-digest', stateDigest(publications));
+        response.setHeader('x-state-digest', publicationDigest(publications));
         json(response, 200, publications);
         return;
       }
