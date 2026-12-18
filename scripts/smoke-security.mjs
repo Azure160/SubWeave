@@ -52,7 +52,7 @@ let session;
 page.on('request', (request) => {
   if (
     [origin + '/api/composition', origin + '/api/console-state'].includes(
-      request.url(),
+      new URL(request.url()).origin + new URL(request.url()).pathname,
     ) &&
     request.method() === 'GET'
   )
@@ -73,10 +73,22 @@ try {
   await page.locator('#workspace').waitFor({ state: 'visible' });
   await ready();
   assert.ok((await page.title()).endsWith(' · clash订阅管理'));
-  assert.equal(await page.locator('.wordmark').innerText(), 'clash订阅管理');
+  assert.equal(await page.locator('.wordmark').innerText(), 'SubWeave');
   assert.deepEqual(
-    await page.getByRole('navigation').getByRole('link').allTextContents(),
-    ['订阅管理', '节点', '策略组', '分流规则', '客户端设置', '设置'],
+    await page
+      .locator('#main-navigation > a')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
+    [
+      '#subscriptions',
+      '#nodes',
+      '#sources',
+      '#policies',
+      '#rules',
+      '#settings',
+      '#security',
+      '#operations',
+      '#advanced',
+    ],
   );
   assert.equal(
     await page
@@ -89,7 +101,7 @@ try {
     await page
       .getByRole('button', { name: '退出登录', exact: true })
       .isVisible(),
-    false,
+    true,
   );
   assert.equal(await page.locator('header.login-brand').isVisible(), false);
   assert.ok(
@@ -118,7 +130,7 @@ try {
     session && session !== installation.adminToken,
     '页面必须使用短期会话',
   );
-  await page.getByRole('link', { name: '订阅管理', exact: true }).click();
+  await page.getByRole('link', { name: '全部订阅', exact: true }).click();
   await page.getByRole('button', { name: '打开订阅', exact: true }).click();
   await page.getByRole('button', { name: '检查并预览', exact: true }).click();
   await ready();
@@ -153,7 +165,10 @@ try {
       'ss://',
     ),
   );
-  await page.getByText('管理订阅链接', { exact: true }).click();
+  await page
+    .locator('.desk-list')
+    .getByRole('link', { name: '订阅链接', exact: true })
+    .click();
   await page
     .getByRole('button', { name: '显示 / 复制此链接', exact: true })
     .first()
@@ -161,7 +176,7 @@ try {
   const existingLinks = await page
     .getByLabel('订阅链接（请妥善保管）', { exact: true })
     .evaluateAll((inputs) => inputs.map((input) => input.value));
-  assert.ok(existingLinks.length >= 2);
+  assert.equal(existingLinks.length, 1, '离开预览后不保留上个页面的明文链接');
   for (const value of existingLinks)
     assert.equal(new URL(value).origin, 'https://share.example.net');
   await page
@@ -181,19 +196,19 @@ try {
   });
   await page
     .getByRole('navigation')
-    .getByRole('link', { name: '设置', exact: true })
+    .getByRole('link', { name: '访问与密钥', exact: true })
     .click();
   await page.screenshot({
     path: join(shots, 'navigation-settings-desktop.png'),
     fullPage: true,
   });
-  await page.getByRole('link', { name: '访问与密钥', exact: true }).click();
+  await page.locator('#security-view').waitFor();
   assert.equal(
     await page
       .getByRole('navigation')
       .locator('[aria-current="page"]')
       .getAttribute('href'),
-    '#preferences',
+    '#security',
   );
   await page
     .getByRole('heading', { name: '初始登录密钥（本机恢复入口）', exact: true })
@@ -256,11 +271,10 @@ try {
   await page.getByRole('button', { name: '菜单', exact: true }).click();
   await page
     .getByRole('navigation')
-    .getByRole('link', { name: '设置', exact: true })
+    .getByRole('link', { name: '高级配置', exact: true })
     .click();
-  await page.getByRole('link', { name: '高级配置', exact: true }).click();
   await page.getByLabel('项目 YAML', { exact: true }).waitFor();
-  await page.getByRole('link', { name: '← 返回设置', exact: true }).click();
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
   await page.screenshot({
     path: join(shots, 'navigation-settings-mobile.png'),
     fullPage: true,

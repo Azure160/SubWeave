@@ -99,7 +99,7 @@ try {
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.locator('#workspace').waitFor({ state: 'visible' });
   await ready();
-  assert.equal(await page.getByRole('navigation').getByRole('link').count(), 6);
+  assert.equal(await page.locator('#main-navigation > a').count(), 9);
   await page.getByRole('button', { name: '导入内容', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('导入名称', { exact: true }).fill('原配置');
@@ -113,7 +113,7 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   await ready();
   assert.equal(await page.locator('.node-row').count(), 3);
-  await page.getByRole('link', { name: '订阅管理', exact: true }).click();
+  await page.getByRole('link', { name: '全部订阅', exact: true }).click();
   await page.getByRole('button', { name: '新建订阅', exact: true }).click();
   await page.getByLabel('新订阅名称', { exact: true }).fill('A');
   await page.getByRole('button', { name: '创建订阅', exact: true }).click();
@@ -141,11 +141,12 @@ try {
   await page.getByRole('button', { name: '创建订阅', exact: true }).click();
   await ready();
   await page
-    .getByText('包含的节点、输出格式与自动更新', { exact: true })
+    .locator('.desk-list')
+    .getByRole('link', { name: '订阅管理', exact: true })
     .click();
   await page.getByLabel('订阅名称', { exact: true }).fill('B-未保存');
   dismissNextDialog = true;
-  await page.getByRole('link', { name: '节点', exact: true }).click();
+  await page.getByRole('link', { name: '节点库', exact: true }).click();
   assert.equal(
     await page.getByLabel('订阅名称', { exact: true }).inputValue(),
     'B-未保存',
@@ -159,10 +160,23 @@ try {
     await page.getByLabel('订阅名称', { exact: true }).inputValue(),
     'B',
   );
+  await page
+    .getByRole('button', { name: '← 返回订阅详情', exact: true })
+    .click();
+  await page
+    .locator('.desk-list')
+    .getByRole('link', { name: '节点范围', exact: true })
+    .click();
   await page.getByLabel('Owned-C', { exact: true }).uncheck();
   await page.getByRole('button', { name: '保存订阅设置', exact: true }).click();
   await ready();
-  await page.getByRole('button', { name: '调整路由', exact: true }).click();
+  await page
+    .getByRole('button', { name: '← 返回订阅详情', exact: true })
+    .click();
+  await page
+    .locator('.desk-list')
+    .getByRole('link', { name: '分流规则', exact: true })
+    .click();
   await page
     .getByLabel('本订阅例外规则（每行一条）', { exact: true })
     .fill('DOMAIN-SUFFIX,private.example,DIRECT');
@@ -171,7 +185,11 @@ try {
     .click();
   await ready();
   await page
-    .getByRole('button', { name: '调整客户端设置', exact: true })
+    .getByRole('button', { name: '← 返回订阅详情', exact: true })
+    .click();
+  await page
+    .locator('.desk-list')
+    .getByRole('link', { name: '客户端设置', exact: true })
     .click();
   await page.getByText('DNS · 使用通用值', { exact: true }).click();
   const dns = page
@@ -203,7 +221,10 @@ try {
   const stableA = parse(await (await fetch(linkA)).text());
   assert.equal(stableA.proxies.length, 3);
   assert.deepEqual(stableA.dns.nameserver, ['1.1.1.1']);
-  await page.getByRole('button', { name: '调整路由', exact: true }).click();
+  await page
+    .locator('.desk-list')
+    .getByRole('link', { name: '分流规则', exact: true })
+    .click();
   await page.getByText('编辑这组例外：本订阅例外', { exact: true }).click();
   await page.getByLabel('例外组名称', { exact: true }).fill('局部例外');
   await page
@@ -216,6 +237,9 @@ try {
     'DOMAIN-SUFFIX,private.example,DIRECT',
     '保存例外不能立即改变线上',
   );
+  await page
+    .getByRole('button', { name: '← 返回订阅详情', exact: true })
+    .click();
   await page.getByRole('button', { name: '检查并预览', exact: true }).click();
   await ready();
   await page.getByRole('button', { name: '确认更新订阅', exact: true }).click();
@@ -232,7 +256,7 @@ try {
     path: join(screenshots, 'v3-subscription-desktop.png'),
     fullPage: true,
   });
-  await page.getByRole('link', { name: '节点', exact: true }).click();
+  await page.getByRole('link', { name: '节点库', exact: true }).click();
   await page.getByRole('button', { name: '新增节点', exact: true }).click();
   const node = page.locator('.node-create');
   await node.getByLabel('节点名称', { exact: true }).fill('手动-HY2');
@@ -269,6 +293,10 @@ try {
   )
     .sources.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
     .map((source) => source.id);
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: '来源与用量', exact: true })
+    .click();
   const sourceCards = page.locator('#sources-view [data-source-card]');
   const reordered = page.waitForResponse(
     (response) =>
@@ -294,7 +322,7 @@ try {
     .sources.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
     .map((source) => source.id);
   assert.equal(afterOrder[0], beforeOrder.at(-1));
-  await page.getByRole('link', { name: '订阅管理', exact: true }).click();
+  await page.getByRole('link', { name: '全部订阅', exact: true }).click();
   await page
     .locator('.output-card')
     .filter({ has: page.getByRole('heading', { name: 'A', exact: true }) })
@@ -302,7 +330,8 @@ try {
     .click();
   await ready();
   await page
-    .getByText('包含的节点、输出格式与自动更新', { exact: true })
+    .locator('.desk-list')
+    .getByRole('link', { name: '节点范围', exact: true })
     .click();
   const dynamicSource = page
     .locator('fieldset.source-selection')
@@ -327,7 +356,7 @@ try {
     3,
     '仅修改草稿不能改变线上',
   );
-  await page.getByRole('link', { name: '节点', exact: true }).click();
+  await page.getByRole('link', { name: '节点库', exact: true }).click();
   await page.getByRole('button', { name: '刷新', exact: true }).click();
   await ready();
   assert.ok((await page.locator('.node-row').count()) >= 4);

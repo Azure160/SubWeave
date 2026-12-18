@@ -87,7 +87,10 @@ try {
     ['ip', 1, 2],
     ['ip-port', 2, 1],
   ]) {
-    await page.getByRole('link', { name: '节点', exact: true }).click();
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: '来源与用量', exact: true })
+      .click();
     const card = page
       .locator('#sources-view [data-source-card]')
       .filter({ hasText: '测试外部来源' });
@@ -103,6 +106,10 @@ try {
       .click();
     assert.equal((await saved).status(), 200);
     await ready();
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: '节点库', exact: true })
+      .click();
     assert.equal(
       await page.locator('.node-row').count(),
       3,
@@ -153,7 +160,7 @@ try {
       })
     ).json();
     assert.equal(statuses.nodeConflicts.length, ignored);
-    await page.getByRole('link', { name: '订阅管理', exact: true }).click();
+    await page.getByRole('link', { name: '全部订阅', exact: true }).click();
     await page.getByRole('button', { name: '打开订阅', exact: true }).click();
     await page.getByRole('button', { name: '检查并预览', exact: true }).click();
     await ready();
@@ -169,7 +176,7 @@ try {
           .isVisible(),
       );
   }
-  await page.getByRole('link', { name: '节点', exact: true }).click();
+  await page.getByRole('link', { name: '节点库', exact: true }).click();
   await page.getByRole('button', { name: '导入内容', exact: true }).click();
   const dialog = page.getByRole('dialog');
   assert.equal(
@@ -190,6 +197,10 @@ try {
   );
   await dialog.getByRole('button', { name: '关闭导入', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 1080 });
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: '来源与用量', exact: true })
+    .click();
   const sourceCard = page
     .locator('#sources-view [data-source-card]')
     .filter({ hasText: '测试外部来源' });
@@ -205,6 +216,7 @@ try {
     .click();
   assert.equal((await deleted).status(), 200);
   await ready();
+  await page.getByRole('link', { name: '节点库', exact: true }).click();
   assert.equal(await page.locator('.node-row').count(), 1);
   assert.equal(
     await page

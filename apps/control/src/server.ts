@@ -8,6 +8,7 @@ import {
 } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { isIP } from 'node:net';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 
 import {
   compileLocalProject,
@@ -107,6 +108,96 @@ export interface ControlServerOptions {
   readonly subscriptionOrigin?: string;
 }
 
+// Only public, compile-time UI assets. Never route private API data through here.
+function asset(content: string) {
+  const identity = Buffer.from(content);
+  return {
+    identity,
+    gzip: gzipSync(identity),
+    br: brotliCompressSync(identity, {
+      params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+    }),
+  };
+}
+const assets = new Map([
+  [
+    '/app.css',
+    asset(
+      APP_CSS +
+        WORKSPACE_CSS +
+        CONSOLE_CSS +
+        DUPLICATE_NODE_CSS +
+        COMPOSER_CSS +
+        COMPOSER_LAYOUT_CSS +
+        MODERN_LAYOUT_CSS +
+        '[data-source-cards]>details{padding:10px 0;border-bottom:1px solid #edf0f5}' +
+        '\n.schema-field details{margin:8px 0;padding:8px 12px;border:1px solid #e2e7ef;border-radius:8px}.schema-field input:not([type=checkbox]),.schema-field textarea{width:100%;margin:6px 0}.schema-field fieldset{border:1px solid #dce3ee;margin:8px 0;border-radius:8px}#structured-editor>select{margin:0 10px 10px 0}#structured-editor>button{margin:10px 10px 0 0}',
+    ),
+  ],
+  ['/app.js', asset(COMPOSER_JS)],
+  ['/forms.js', asset(FORMS_JS)],
+  ['/workspace.js', asset(WORKSPACE_JS)],
+  ['/nodes.js', asset(NODES_JS)],
+  ['/sources.js', asset(SOURCES_JS)],
+]);
+function serveAsset(
+  path: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+) {
+  const variants = assets.get(path);
+  if (!variants) return false;
+  const weights = new Map<string, number>();
+  for (const entry of (request.headers['accept-encoding'] ?? '')
+    .toLowerCase()
+    .split(',')) {
+    const match =
+      /^\s*([a-z*]+)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/.exec(
+        entry,
+      );
+    if (match?.[1]) weights.set(match[1], Number(match[2] ?? 1));
+  }
+  const quality = (key: string) =>
+    weights.get(key) ??
+    (key === 'identity'
+      ? weights.get('*') === 0
+        ? 0
+        : 0.0001
+      : (weights.get('*') ?? 0));
+  const coding = (['br', 'gzip', 'identity'] as const).find(
+    (k) =>
+      quality(k) > 0 &&
+      quality(k) >=
+        Math.max(quality('br'), quality('gzip'), quality('identity')),
+  );
+  response.setHeader('vary', 'Accept-Encoding');
+  if (!coding) {
+    response.writeHead(406).end();
+    return true;
+  }
+  const body = variants[coding];
+  const tag = '"' + createHash('sha256').update(body).digest('hex') + '"';
+  response.setHeader('etag', tag);
+  response.setHeader('cache-control', 'public, no-cache');
+  if (coding !== 'identity') response.setHeader('content-encoding', coding);
+  if (
+    request.headers['if-none-match']
+      ?.split(',')
+      .some((v) => v.trim() === '*' || v.trim().replace(/^W\//, '') === tag)
+  ) {
+    response.writeHead(304).end();
+  } else
+    response
+      .writeHead(200, {
+        'content-type':
+          (path.endsWith('.css') ? 'text/css' : 'text/javascript') +
+          '; charset=utf-8',
+        'content-length': body.length,
+      })
+      .end(body);
+  return true;
+}
+
 function securityHeaders(response: ServerResponse): void {
   response.setHeader('cache-control', 'no-store');
   response.setHeader(
@@ -116,6 +207,10 @@ function securityHeaders(response: ServerResponse): void {
   response.setHeader('referrer-policy', 'no-referrer');
   response.setHeader('x-content-type-options', 'nosniff');
   response.setHeader('x-frame-options', 'DENY');
+}
+
+function stateDigest(value: unknown) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
 function json(response: ServerResponse, status: number, value: unknown): void {
@@ -306,53 +401,11 @@ export function createControlServer(options: ControlServerOptions): Server {
           .end(COMPOSER_HTML);
         return;
       }
-      if (request.method === 'GET' && url.pathname === '/app.css') {
-        response
-          .writeHead(200, { 'content-type': 'text/css; charset=utf-8' })
-          .end(
-            APP_CSS +
-              WORKSPACE_CSS +
-              CONSOLE_CSS +
-              DUPLICATE_NODE_CSS +
-              COMPOSER_CSS +
-              COMPOSER_LAYOUT_CSS +
-              MODERN_LAYOUT_CSS +
-              '[data-source-cards]>details{padding:10px 0;border-bottom:1px solid #edf0f5}' +
-              '\n.schema-field details{margin:8px 0;padding:8px 12px;border:1px solid #e2e7ef;border-radius:8px}.schema-field input:not([type=checkbox]),.schema-field textarea{width:100%;margin:6px 0}.schema-field fieldset{border:1px solid #dce3ee;margin:8px 0;border-radius:8px}#structured-editor>select{margin:0 10px 10px 0}#structured-editor>button{margin:10px 10px 0 0}',
-          );
+      if (
+        request.method === 'GET' &&
+        serveAsset(url.pathname, request, response)
+      )
         return;
-      }
-      if (request.method === 'GET' && url.pathname === '/app.js') {
-        response
-          .writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
-          .end(COMPOSER_JS);
-        return;
-      }
-      if (request.method === 'GET' && url.pathname === '/forms.js') {
-        response
-          .writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
-          .end(FORMS_JS);
-        return;
-      }
-      if (request.method === 'GET' && url.pathname === '/workspace.js') {
-        response.writeHead(200, {
-          'content-type': 'text/javascript; charset=utf-8',
-        });
-        response.end(WORKSPACE_JS);
-        return;
-      }
-      if (request.method === 'GET' && url.pathname === '/nodes.js') {
-        response
-          .writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
-          .end(NODES_JS);
-        return;
-      }
-      if (request.method === 'GET' && url.pathname === '/sources.js') {
-        response
-          .writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
-          .end(SOURCES_JS);
-        return;
-      }
       if (url.pathname === '/api/health') {
         json(response, 200, { status: 'ok' });
         return;
@@ -710,6 +763,7 @@ export function createControlServer(options: ControlServerOptions): Server {
         return;
       }
       if (request.method === 'GET' && url.pathname === '/api/console-state') {
+        if (url.searchParams.get('fresh') === '1') await consoleCache.refresh();
         const cached = await consoleCache.read().catch(() => undefined);
         if (!cached) {
           json(response, 503, {
@@ -717,7 +771,10 @@ export function createControlServer(options: ControlServerOptions): Server {
           });
           return;
         }
-        const { snapshot, updating } = cached;
+        const {
+          snapshot: { overview, ...snapshot },
+          updating,
+        } = cached;
         response.setHeader(
           'server-timing',
           `snapshot;dur=${(performance.now() - requestStarted).toFixed(1)}`,
@@ -728,7 +785,26 @@ export function createControlServer(options: ControlServerOptions): Server {
           200,
           url.searchParams.get('revision') === snapshot.revision
             ? { revision: snapshot.revision, unchanged: true, updating }
-            : { ...snapshot, updating },
+            : url.searchParams.get('view') === 'changes'
+              ? {
+                  revision: snapshot.revision,
+                  sections: snapshot.sections,
+                  updating,
+                  ...(url.searchParams.has('baseline')
+                    ? {
+                        sourceDigest: stateDigest(snapshot.sources),
+                        publicationDigest: stateDigest(snapshot.publications),
+                      }
+                    : {}),
+                }
+              : url.searchParams.get('view') === 'overview' && overview
+                ? {
+                    overview,
+                    revision: snapshot.revision,
+                    sections: snapshot.sections,
+                    updating,
+                  }
+                : { ...snapshot, updating },
         );
         return;
       }
@@ -1028,15 +1104,13 @@ export function createControlServer(options: ControlServerOptions): Server {
       if (request.method === 'GET' && url.pathname === '/api/sources/status') {
         const state = await readCommittedProject();
         response.setHeader('etag', state.etag);
-        json(
-          response,
-          200,
-          await readSourcesState(
-            projectPath,
-            options.dataDirectory,
-            state.document,
-          ),
+        const sources = await readSourcesState(
+          projectPath,
+          options.dataDirectory,
+          state.document,
         );
+        response.setHeader('x-state-digest', stateDigest(sources));
+        json(response, 200, sources);
         return;
       }
       if (request.method === 'GET' && url.pathname === '/api/tokens') {
@@ -1394,15 +1468,13 @@ export function createControlServer(options: ControlServerOptions): Server {
       }
       if (request.method === 'GET' && url.pathname === '/api/publications') {
         const selected = url.searchParams.get('publicationId');
-        json(
-          response,
-          200,
-          await readPublicationsState(
-            options.dataDirectory,
-            (await readCommittedProject()).document,
-            selected,
-          ),
+        const publications = await readPublicationsState(
+          options.dataDirectory,
+          (await readCommittedProject()).document,
+          selected,
         );
+        response.setHeader('x-state-digest', stateDigest(publications));
+        json(response, 200, publications);
         return;
       }
       if (request.method === 'POST' && url.pathname === '/api/publications') {

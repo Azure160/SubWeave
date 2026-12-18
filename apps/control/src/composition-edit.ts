@@ -269,40 +269,54 @@ export async function editComposition(
     selectedProfileId = added.id;
   } else if (action === 'save-subscription') {
     if (!scope) throw new UserActionError('请打开需要修改的订阅。');
-    profile.name = required(payload.name, '订阅名称');
-    const sourceIds = strings(payload.sourceIds);
+    const part = payload.section;
     if (
-      sourceIds.some(
-        (id) => !document.sources.some((source) => source.id === id),
-      )
+      part !== undefined &&
+      (typeof part !== 'string' ||
+        !['range', 'name', 'automatic', 'formats'].includes(part))
     )
-      throw new UserActionError('所选来源不存在。');
-    const followSourceIds = strings(payload.followSourceIds ?? []);
-    if (followSourceIds.some((id) => !sourceIds.includes(id)))
-      throw new UserActionError('动态范围必须来自选中的来源。');
-    const nodeIds = strings(payload.nodeIds);
-    profile.nodeSelection = {
-      ...(payload.followAll === true ? {} : { sourceIds }),
-      ...(payload.followAll === true ? {} : { nodeIds }),
-      ...(payload.followAll !== true && followSourceIds.length
-        ? { followSourceIds }
-        : {}),
-      excludeNodeIds: strings(payload.excludeNodeIds ?? []),
-    };
-    // The common source list may not contain older, deliberately retained sources.
-    profile.sourceIds =
-      payload.followAll === true ? undefined : replace(sourceIds);
-    const outputs = projectDocumentSchema.shape.profiles.element.shape.outputs
-      .unwrap()
-      .parse(payload.outputs);
-    profile.outputs = outputs;
-    if (typeof payload.autoRefresh !== 'boolean')
-      throw new UserActionError('请选择自动更新方式。');
-    profile.autoRefresh = payload.autoRefresh;
-    if (payload.followNodeEdits !== undefined) {
-      if (typeof payload.followNodeEdits !== 'boolean')
-        throw new UserActionError('请选择是否跟随节点修改。');
-      profile.followNodeEdits = payload.followNodeEdits;
+      throw new UserActionError('未知的订阅设置。');
+    if (part === undefined || part === 'name')
+      profile.name = required(payload.name, '订阅名称');
+    if (part === undefined || part === 'range') {
+      const sourceIds = strings(payload.sourceIds);
+      if (
+        sourceIds.some(
+          (id) => !document.sources.some((source) => source.id === id),
+        )
+      )
+        throw new UserActionError('所选来源不存在。');
+      const followSourceIds = strings(payload.followSourceIds ?? []);
+      if (followSourceIds.some((id) => !sourceIds.includes(id)))
+        throw new UserActionError('动态范围必须来自选中的来源。');
+      const nodeIds = strings(payload.nodeIds);
+      profile.nodeSelection = {
+        ...(payload.followAll === true ? {} : { sourceIds }),
+        ...(payload.followAll === true ? {} : { nodeIds }),
+        ...(payload.followAll !== true && followSourceIds.length
+          ? { followSourceIds }
+          : {}),
+        excludeNodeIds: strings(payload.excludeNodeIds ?? []),
+      };
+      // The common source list may not contain older, deliberately retained sources.
+      profile.sourceIds =
+        payload.followAll === true ? undefined : replace(sourceIds);
+    }
+    if (part === undefined || part === 'formats') {
+      const outputs = projectDocumentSchema.shape.profiles.element.shape.outputs
+        .unwrap()
+        .parse(payload.outputs);
+      profile.outputs = outputs;
+    }
+    if (part === undefined || part === 'automatic') {
+      if (typeof payload.autoRefresh !== 'boolean')
+        throw new UserActionError('请选择自动更新方式。');
+      profile.autoRefresh = payload.autoRefresh;
+      if (payload.followNodeEdits !== undefined) {
+        if (typeof payload.followNodeEdits !== 'boolean')
+          throw new UserActionError('请选择是否跟随节点修改。');
+        profile.followNodeEdits = payload.followNodeEdits;
+      }
     }
   } else if (action === 'reset-section') {
     if (!scope) throw new UserActionError('通用配置不能恢复为自身。');

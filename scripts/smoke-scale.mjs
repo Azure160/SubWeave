@@ -148,7 +148,7 @@ try {
     await row.getByRole('button', { name: '应用这一条', exact: true }).click();
     await ready();
   });
-  await page.getByRole('link', { name: '订阅管理', exact: true }).click();
+  await page.getByRole('link', { name: '全部订阅', exact: true }).click();
   await page.getByRole('button', { name: '新建订阅', exact: true }).click();
   await page.getByLabel('新订阅名称', { exact: true }).fill('容量验收');
   await page.getByRole('button', { name: '创建订阅', exact: true }).click();

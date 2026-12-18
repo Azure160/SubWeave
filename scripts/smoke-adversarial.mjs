@@ -137,9 +137,9 @@ async function scenario(name, prepare, task) {
   }
   const selection = async () => {
     await page
-      .getByText('包含的节点、输出格式与自动更新', { exact: true })
+      .locator('.desk-list')
+      .getByRole('link', { name: '节点范围', exact: true })
       .click();
-    await page.getByLabel('订阅名称', { exact: true }).waitFor();
   };
   const save = async () => {
     await page
@@ -207,11 +207,15 @@ try {
       };
       document.sources[0].disabledNodeIds = [id];
     },
-    async ({ page, nodes, login, selection, save, read, command, names }) => {
+    async ({ page, nodes, login, ready, read, command, names }) => {
       await login();
-      await selection();
+      await page
+        .locator('.desk-list')
+        .getByRole('link', { name: '订阅管理', exact: true })
+        .click();
       await page.getByLabel('订阅名称', { exact: true }).fill('仅改名称');
-      await save();
+      await page.getByRole('button', { name: '保存订阅名称' }).click();
+      await ready();
       const id = nodes.find((node) => node.name === 'Node-C').id;
       assert.ok(
         (await read()).document.profiles
@@ -242,7 +246,10 @@ try {
         group: { ...group, name: '本订阅出口' },
       });
       await login();
-      await page.getByRole('button', { name: '调整路由', exact: true }).click();
+      await page
+        .locator('.desk-list')
+        .getByRole('link', { name: '分流规则', exact: true })
+        .click();
       await page
         .getByLabel('本订阅例外规则（每行一条）', { exact: true })
         .fill('DOMAIN,only.example,本订阅出口');
@@ -355,7 +362,10 @@ try {
       const primaryPath = (await confirmed.json()).path;
       assert.equal((await fetch(new URL(primaryPath, origin))).status, 200);
       await login();
-      await page.getByText('停止分发与删除', { exact: true }).click();
+      await page
+        .locator('.desk-list')
+        .getByRole('link', { name: '订阅管理', exact: true })
+        .click();
       await page
         .getByRole('button', { name: '删除订阅并撤销链接', exact: true })
         .click();
@@ -523,7 +533,10 @@ try {
         'fault fixture: not a directory',
       );
       await login();
-      await page.getByText('停止分发与删除', { exact: true }).click();
+      await page
+        .locator('.desk-list')
+        .getByRole('link', { name: '订阅管理', exact: true })
+        .click();
       await page
         .getByRole('button', { name: '删除订阅并撤销链接', exact: true })
         .click();
@@ -618,7 +631,10 @@ try {
           .activeReleaseId;
         assert.ok(before);
         database.exec('DROP TRIGGER link_fault');
-        await page.getByText('管理订阅链接', { exact: true }).click();
+        await page
+          .locator('.desk-list')
+          .getByRole('link', { name: '订阅链接', exact: true })
+          .click();
         await page
           .getByRole('button', { name: '创建新的独立链接', exact: true })
           .click();

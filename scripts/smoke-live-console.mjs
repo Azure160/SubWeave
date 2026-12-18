@@ -134,7 +134,9 @@ try {
     .first()
     .waitFor({ timeout: 2000 });
   assert.ok(
-    await page.getByText('仅测试排队', { exact: true }).isVisible(),
+    await page
+      .getByRole('heading', { name: '仅测试排队', exact: true })
+      .isVisible(),
     'login must use last complete snapshot without waiting for writer',
   );
   release();
@@ -154,9 +156,10 @@ try {
       throw error;
     });
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
   await page
     .getByRole('navigation')
-    .getByRole('link', { name: '节点', exact: true })
+    .getByRole('link', { name: '节点库', exact: true })
     .click();
   await page.getByLabel('搜索节点名称、协议或地址').fill('example.test');
   await page.getByLabel('搜索节点名称、协议或地址').press('Tab');
@@ -210,7 +213,7 @@ try {
   );
   await page
     .getByRole('navigation')
-    .getByRole('link', { name: '订阅管理', exact: true })
+    .getByRole('link', { name: '全部订阅', exact: true })
     .click();
   const card = (id) => page.locator('.output-card[data-live-key="' + id + '"]');
   // A hash navigation click can finish before the hashchange handler renders.
@@ -253,17 +256,24 @@ try {
   await card(first.id)
     .getByRole('button', { name: '打开订阅', exact: true })
     .click();
-  const settingsPanel = page.getByText('包含的节点、输出格式与自动更新', {
-    exact: true,
-  });
-  await settingsPanel.click();
+  await page
+    .locator('.desk-list')
+    .getByRole('link', { name: '自动更新', exact: true })
+    .click();
   const follow = page.getByLabel('自动发布已选本地节点的修改', { exact: true });
   assert.equal(await follow.isChecked(), false);
   await follow.check();
-  await page.getByRole('button', { name: '保存订阅设置', exact: true }).click();
+  await page.getByRole('button', { name: '保存自动更新' }).click();
   await page.waitForFunction(() => !document.querySelector('#reload').disabled);
-  if (!(await follow.isVisible())) await settingsPanel.click();
+  await follow.waitFor();
   assert.equal(await follow.isChecked(), true);
+  await page
+    .getByRole('button', { name: '← 返回订阅详情', exact: true })
+    .click();
+  await page
+    .locator('.desk-list')
+    .getByRole('link', { name: '名称与排序', exact: true })
+    .click();
   await page.getByText('发布节点顺序', { exact: true }).click();
   const orderPanel = page.locator('[data-subscription-order]');
   const orderedIds = () =>

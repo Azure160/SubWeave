@@ -287,7 +287,7 @@ export const EDIT_CATALOG = {
     ),
     'save-subscription': command(
       '编辑输出订阅范围；固定节点与动态来源可混合',
-      'scope=subscription; profileId; name; sourceIds; nodeIds; followAll?: 跟随全部；followSourceIds?: 跟随这些来源新节点；excludeNodeIds?; outputs: mihomo/uri 数组；autoRefresh:boolean; followNodeEdits?:boolean 确认发布后自动跟随已选本地节点的修改',
+      'scope=subscription; profileId; section?: name/range/formats/automatic 仅保存对应部分，省略则提交全部字段；name; sourceIds; nodeIds; followAll?: 跟随全部；followSourceIds?: 跟随这些来源新节点；excludeNodeIds?; outputs: mihomo/uri 数组；autoRefresh:boolean; followNodeEdits?:boolean 确认发布后自动跟随已选本地节点的修改',
       {
         scope: 'subscription',
         profileId: '<订阅ID>',

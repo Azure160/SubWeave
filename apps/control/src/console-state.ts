@@ -47,6 +47,13 @@ export function createCommittedProjectReader(path: string) {
     return {
       etag: current.etag,
       document,
+      resolved: resolved as Record<
+        string,
+        Pick<
+          ReturnType<typeof resolveCompositionProfile>,
+          'sourceIds' | 'nodeSelection'
+        >
+      >,
       data: {
         content: current.content,
         documentJson: JSON.stringify(document),
@@ -157,7 +164,69 @@ export async function readConsoleState(
     ]),
     advanced: project.etag,
   };
+  // The landing page needs counts and status only. Never serialize the project,
+  // resolved profiles, source URLs or publication credentials in this response.
+  const overview =
+    document.commonProfileId && !project.data.resolutionErrors.length
+      ? document.profiles
+          .filter((p) => !p.common)
+          .map((p) => {
+            const resolved = project.resolved[p.id];
+            if (!resolved) throw new Error('Missing resolved profile');
+            const selection = resolved.nodeSelection;
+            const fixed = selection?.nodeIds && new Set(selection.nodeIds);
+            const excluded = new Set(selection?.excludeNodeIds);
+            let count = 0;
+            for (const source of sources.sources) {
+              if (
+                !resolved.sourceIds.includes(source.id) ||
+                (selection?.sourceIds &&
+                  !selection.sourceIds.includes(source.id))
+              )
+                continue;
+              const disabled = new Set(
+                document.sources.find((item) => item.id === source.id)
+                  ?.disabledNodeIds,
+              );
+              const follow = selection?.followSourceIds?.includes(source.id);
+              for (const node of source.nodes ?? []) {
+                if (
+                  !disabled.has(node.id) &&
+                  !excluded.has(node.id) &&
+                  (!fixed || follow || fixed.has(node.id))
+                )
+                  count++;
+              }
+            }
+            const publicationId =
+              p.publicationId ??
+              (p.id === document.defaultProfile
+                ? document.publicationId
+                : undefined);
+            return {
+              id: p.id,
+              name: p.name,
+              count,
+              live: publications.publications.some(
+                (item) => item.id === publicationId && item.activeReleaseId,
+              ),
+              selection: p.nodeSelection?.followSourceIds?.length
+                ? p.nodeSelection.nodeIds?.length
+                  ? '固定 + 跟随来源'
+                  : '跟随来源'
+                : p.nodeSelection?.nodeIds
+                  ? '固定选择'
+                  : '动态范围',
+              routing: p.routingPlanId
+                ? '单独路由'
+                : p.trafficRuleGroupIds?.operation === 'prepend'
+                  ? '通用路由 + 本订阅例外'
+                  : '通用路由',
+            };
+          })
+      : undefined;
   return {
+    overview,
     etag: project.etag,
     revision: hash(sections),
     sections,

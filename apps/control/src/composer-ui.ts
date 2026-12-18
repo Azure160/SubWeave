@@ -1,24 +1,34 @@
 export const COMPOSER_HTML = `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>clash订阅管理</title><link rel="stylesheet" href="/app.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>clash订阅管理</title><link rel="stylesheet" href="/app.css"><link rel="modulepreload" href="/workspace.js"><link rel="modulepreload" href="/nodes.js"><link rel="modulepreload" href="/sources.js"></head>
 <body><main><header class="login-brand"><h1>clash订阅管理</h1></header>
 <section class="auth" aria-labelledby="login-title"><h2 id="login-title">登录</h2><label for="token">登录密钥</label><input id="token" type="password" autocomplete="off" placeholder="输入登录密钥"><button id="connect">登录</button></section>
 <p id="notification" role="alert" hidden></p>
 <div id="auth-expired" class="notice warning" hidden>登录已失效，请重新登录。<button id="reauth" type="button">重新登录</button></div>
 <div data-operation hidden><p role="status" aria-live="polite"></p><button type="button" data-cancel-read class="secondary" hidden>取消本次读取 / 检查</button></div>
-<section id="workspace" hidden><aside><a class="wordmark" href="#subscriptions">clash订阅管理</a><button id="nav-toggle" type="button" class="secondary" aria-controls="main-navigation" aria-expanded="false">菜单</button><nav id="main-navigation" aria-label="主菜单"><a href="#subscriptions">订阅管理</a><span class="nav-section">共享配置</span><a href="#nodes">节点</a><a href="#policies">策略组</a><a href="#rules">分流规则</a><a href="#settings">客户端设置</a><span class="nav-section">系统</span><a href="#preferences">设置</a></nav></aside>
+<section id="workspace" hidden><aside><a class="wordmark" href="#subscriptions"><span aria-hidden="true"></span>SubWeave</a><button id="nav-toggle" type="button" class="secondary" aria-controls="main-navigation" aria-expanded="false">菜单</button>
+<nav id="main-navigation" aria-label="主菜单">
+<div class="nav-section">我的订阅<button id="new-output" type="button" aria-label="添加订阅" title="新建订阅" hidden>＋</button></div>
+<a href="#subscriptions" data-icon="matrix" aria-label="全部订阅">全部订阅<small id="output-count"></small></a>
+<div id="output-navigation"></div>
+<span class="nav-section">共享配置</span>
+<a href="#nodes" data-icon="nodes">节点库</a><a href="#sources" data-icon="sources">来源与用量</a><a href="#policies" data-icon="groups">策略组</a><a href="#rules" data-icon="rules">分流规则</a><a href="#settings" data-icon="settings">客户端设置</a>
+<span class="nav-section">系统管理</span>
+<a href="#security" data-icon="key">访问与密钥</a><a href="#operations" data-icon="tasks">任务与备份</a><a href="#advanced" data-icon="code">高级配置</a>
+<button id="disconnect" type="button" class="secondary" data-icon="logout">退出登录</button></nav></aside>
 <div class="workspace-content"><div class="workspace-toolbar"><div><p id="scope" class="eyebrow" hidden></p><h2 id="page-title">订阅管理</h2></div><div class="toolbar-actions"><button id="open-import" class="secondary" hidden>导入内容</button><button id="reload" class="secondary">刷新</button><button id="review-changes" class="secondary" hidden>查看更新</button></div></div><p id="dirty" class="hint" role="status" hidden></p>
 <p id="workspace-loading" class="notice" role="status" hidden>登录成功，正在读取已保存的配置快照…</p>
 <p id="snapshot-status" class="hint" role="status" hidden>后台正在处理，当前显示最近一次完整快照；写入仍需通过最新版本校验。</p>
 <div id="remote-changes" class="notice" role="status" hidden><p></p><button id="accept-changes" type="button">更新变动内容</button><button id="defer-changes" type="button" class="secondary">稍后</button></div>
 <section data-page="migration" hidden><div id="migration-view"></div></section>
-<section data-page="nodes"><div id="nodes-view"></div><div id="sources-view"></div></section>
+<section data-page="nodes" hidden><div id="nodes-view"></div></section>
+<section data-page="sources" hidden><div id="sources-view"></div></section>
 <section data-page="policies" hidden><div id="policies-view"></div></section>
 <section data-page="rules" hidden><div id="rules-view"></div></section>
 <section data-page="settings" hidden><div id="settings-view"></div></section>
 <section data-page="subscriptions" hidden><div id="subscriptions-view"></div></section>
 <section data-page="operations" hidden><div id="operations-view"></div></section>
 <section data-page="security" hidden><div id="security-view"></div></section>
-<section data-page="preferences" hidden><div id="preferences-view"></div><section class="account-actions"><h3>账号</h3><button id="disconnect" type="button" class="secondary">退出登录</button></section></section>
+<section data-page="preferences" hidden><div id="preferences-view"></div></section>
 <section data-page="advanced" hidden><div id="advanced-view"></div></section>
 </div></section>
 <dialog id="import-dialog" aria-labelledby="import-title"><div class="dialog-head"><h2 id="import-title">导入内容</h2><button id="close-import" class="secondary" aria-label="关闭导入">关闭</button></div><div data-operation hidden><p role="status" aria-live="polite"></p><button type="button" data-cancel-read class="secondary" hidden>取消本次读取 / 检查</button></div><div id="import-view"></div></dialog>
@@ -40,6 +50,7 @@ const el = (tag, text, cls) => {
 let token = '',
   etag = '',
   doc,
+  overview,
   resolved = {},
   resolutionErrors = [],
   content = '',
@@ -65,6 +76,8 @@ let consoleRevision = '',
   pendingSnapshot,
   polling = false,
   deferredRevision = '',
+  sourceDigest,
+  publicationDigest,
   baselineNeeded = false;
 const sectionLabels = {
   nodes: '节点与来源',
@@ -102,19 +115,31 @@ function reconcileRows(host, nodes) {
   }
 }
 function installSnapshot(snapshot, response) {
-  const previousPreviews =
-    response.headers.get('etag') === etag ? new Map(previews) : undefined;
-  apply(snapshot.composition, response);
-  if (previousPreviews)
-    for (const [id, preview] of previousPreviews) previews.set(id, preview);
-  sourceStatus = snapshot.sources.sources;
-  nodeConflicts = snapshot.sources.nodeConflicts ?? [];
-  publications = snapshot.publications.publications;
-  catalog = Object.fromEntries(
-    sourceStatus
-      .filter((source) => source.nodes !== null)
-      .map((source) => [source.id, source.nodes]),
-  );
+  overview = snapshot.overview;
+  if (overview) {
+    doc = undefined;
+    content = '';
+    resolved = {};
+    catalog = {};
+    previews.clear();
+    etag = response.headers.get('etag');
+    dirtyForms.clear();
+    markPending(false);
+  } else {
+    const previousPreviews =
+      response.headers.get('etag') === etag ? new Map(previews) : undefined;
+    apply(snapshot.composition, response);
+    if (previousPreviews)
+      for (const [id, preview] of previousPreviews) previews.set(id, preview);
+    sourceStatus = snapshot.sources.sources;
+    nodeConflicts = snapshot.sources.nodeConflicts ?? [];
+    publications = snapshot.publications.publications;
+    catalog = Object.fromEntries(
+      sourceStatus
+        .filter((source) => source.nodes !== null)
+        .map((source) => [source.id, source.nodes]),
+    );
+  }
   consoleRevision = snapshot.revision;
   snapshotSections = snapshot.sections;
   baselineNeeded = false;
@@ -140,7 +165,10 @@ async function checkForChanges() {
     baseEtag = etag;
   try {
     const { data, response } = await api(
-      '/api/console-state?revision=' + encodeURIComponent(consoleRevision),
+      '/api/console-state?revision=' +
+        encodeURIComponent(consoleRevision) +
+        '&view=changes' +
+        (baselineNeeded ? '&baseline=1' : ''),
       { signal: AbortSignal.timeout(8000) },
     );
     if (busy || baseRevision !== consoleRevision || baseEtag !== etag) return;
@@ -157,11 +185,10 @@ async function checkForChanges() {
     if (
       baselineNeeded &&
       response.headers.get('etag') === etag &&
-      JSON.stringify(data.sources.sources) === JSON.stringify(sourceStatus) &&
-      JSON.stringify(data.sources.nodeConflicts ?? []) ===
-        JSON.stringify(nodeConflicts) &&
-      JSON.stringify(data.publications.publications) ===
-        JSON.stringify(publications)
+      sourceDigest &&
+      sourceDigest === data.sourceDigest &&
+      publicationDigest &&
+      publicationDigest === data.publicationDigest
     ) {
       consoleRevision = data.revision;
       snapshotSections = data.sections;
@@ -193,6 +220,24 @@ async function acceptChanges() {
     );
     return;
   }
+  const next = await api(
+    '/api/console-state' + (overview ? '?view=overview' : ''),
+  );
+  if (
+    next.data.updating ||
+    next.data.revision !== pendingSnapshot.data.revision
+  )
+    throw new Error('配置再次变化，请等待最新变更提示后重试。');
+  if (overview) {
+    installSnapshot(next.data, next.response);
+    if (!overview) render();
+    else {
+      navigation('subscriptions');
+      subscriptionsPage(true);
+    }
+    notify('已更新变动内容，未变化的订阅保持原位。');
+    return;
+  }
   const changed = changedSections(pendingSnapshot.data),
     beforeSources = JSON.stringify(doc.sources);
   const scroll = window.scrollY,
@@ -205,13 +250,19 @@ async function acceptChanges() {
   const previousOnlineState = JSON.stringify(
     previousProfile && online(previousProfile),
   );
-  const { data, response } = pendingSnapshot;
+  const { data, response } = next;
   installSnapshot(data, response);
   const [page, id, section] = location.hash.slice(1).split('/');
-  if (page === 'nodes' && changed.includes('nodes') && editors?.refreshNodes) {
-    editors.refreshNodes();
+  navigation(page, id);
+  if (page === 'sources' && changed.includes('nodes')) {
     if (beforeSources !== JSON.stringify(doc.sources)) sourcesPage(true);
     else refreshSourceSummaries();
+  } else if (
+    page === 'nodes' &&
+    changed.includes('nodes') &&
+    editors?.refreshNodes
+  ) {
+    editors.refreshNodes();
   } else if (
     ['subscriptions', 'publish', 'versions', ''].includes(page) &&
     !id &&
@@ -221,7 +272,7 @@ async function acceptChanges() {
   else if (page === 'subscriptions' && id) {
     const profile = doc.profiles.find((item) => item.id === id);
     if (
-      section
+      ['rules', 'settings', 'policies'].includes(section)
         ? changed.includes(section)
         : projectChanged ||
           ['nodes', 'policies', 'rules', 'settings'].some((key) =>
@@ -281,12 +332,13 @@ for (const type of ['input', 'change'])
     { capture: true },
   );
 const titles = {
-  nodes: '节点',
+  nodes: '节点库',
+  sources: '来源与用量',
   policies: '策略组',
   rules: '分流规则',
   settings: '客户端设置',
-  subscriptions: '订阅管理',
-  operations: '运行与备份',
+  subscriptions: '全部订阅',
+  operations: '任务与备份',
   security: '访问与密钥',
   preferences: '设置',
   advanced: '高级配置',
@@ -474,6 +526,8 @@ async function statuses() {
     api('/api/sources/status'),
     api('/api/publications'),
   ]);
+  sourceDigest = sources.response.headers.get('x-state-digest');
+  publicationDigest = online.response.headers.get('x-state-digest');
   sourceStatus = sources.data.sources;
   nodeConflicts = sources.data.nodeConflicts ?? [];
   publications = online.data.publications;
@@ -483,37 +537,37 @@ async function statuses() {
   catalog = next;
   baselineNeeded = true;
 }
-async function load(fresh = false) {
-  if (fresh) {
-    const project = await api('/api/composition');
-    const [sources, online] = await Promise.all([
-      api('/api/sources/status'),
-      api('/api/publications'),
-    ]);
-    if (
-      sources.response.headers.get('etag') !==
-      project.response.headers.get('etag')
-    )
-      throw new Error('读取期间配置发生变化，当前内容保持不变，请重试。');
-    installSnapshot(
-      {
-        composition: project.data,
-        sources: sources.data,
-        publications: online.data,
-        revision: '',
-        sections: undefined,
-        updating: false,
-      },
-      project.response,
-    );
-    baselineNeeded = true;
-    loaded = true;
-    render();
-    return;
-  }
-  const result = await api('/api/console-state');
+function listRoute() {
+  return [
+    '',
+    '#',
+    '#subscriptions',
+    '#overview',
+    '#versions',
+    '#publish',
+  ].includes(location.hash);
+}
+async function ensureFull(forWrite) {
+  if (!overview) return;
+  const { data, response } = await api('/api/console-state');
   if (
-    doc &&
+    forWrite &&
+    (data.revision !== consoleRevision || response.headers.get('etag') !== etag)
+  )
+    throw new Error('订阅已发生变化，请先刷新并核对后再保存。');
+  installSnapshot(data, response);
+  activeProfile = doc.commonProfileId ?? doc.defaultProfile;
+}
+async function load(fresh = false) {
+  const result = await api(
+    '/api/console-state?' +
+      new URLSearchParams({
+        ...(listRoute() && (!doc || fresh) ? { view: 'overview' } : {}),
+        ...(fresh ? { fresh: '1' } : {}),
+      }),
+  );
+  if (
+    loaded &&
     result.data.updating &&
     result.response.headers.get('etag') !== etag
   ) {
@@ -579,6 +633,7 @@ async function inspect(action, options = {}) {
   return data;
 }
 async function command(action, options = {}) {
+  if (overview || !doc) throw new Error('完整配置尚未加载，请刷新后重试。');
   const other = [...dirtyForms].some(
     (form) => form.isConnected && form !== eventForm,
   );
@@ -683,8 +738,71 @@ function mountEditors() {
     markPending,
   });
 }
+const iconPaths = {
+  sources: 'M6 18a4 4 0 0 1-1-8 7 7 0 0 1 13 0 4 4 0 1 1 0 8Z',
+  settings: 'M3 3h18v14H3zM3 13h18M12 17v4M7 21h10',
+  key: 'M14 13a6 6 0 1 0-3-3l-8 8v4h4v-3h3v-3zM17 7h.2',
+  tasks: 'M4 3h16v18H4zM7 8h10M7 12h7M7 16h4',
+  code: 'M9 3H6v7l-3 2 3 2v7h3M15 3h3v7l3 2-3 2v7h-3',
+  logout: 'M10 3H4v18h6M9 12h12M16 7l5 5-5 5',
+  format: 'M5 2h9l5 5v15H5zM14 2v6h5M8 13h8M8 17h6',
+  refresh: 'M4 4v6h6M20 20v-6h-6M4 10a8 8 0 0 1 15-2M20 14a8 8 0 0 1-15 2',
+  more: 'M5 12h.1M12 12h.1M19 12h.1',
+  user: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  nodes: 'M3 3h18v7H3z M3 14h18v7H3z M7 6.5h.1 M7 17.5h.1 M15 6.5h2 M15 17.5h2',
+  groups: 'M12 3 2 8l10 5 10-5-10-5 M2 12l10 5 10-5 M2 16l10 5 10-5',
+  rules:
+    'M4 5h11m-4-3 4 3-4 3 M20 19H9m4 3-4-3 4-3 M9 12h6 M5 12h.01 M19 12h.01',
+  time: 'M3 12a9 9 0 1 0 2-5.6L3 9 M3 4v5h5 M12 7v5l3 2',
+  publish: 'M12 15V3m-5 5 5-5 5 5 M4 14v6h16v-6',
+  lock: 'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+  arrow: 'M9 5l7 7-7 7',
+  back: 'M19 12H4m6-6-6 6 6 6',
+  edit: 'M15 5l4 4 M4 20l4-1L21 6l-3-3L5 16z',
+  matrix: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  link: 'M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2',
+};
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', iconPaths[name]);
+  svg.append(path);
+  return svg;
+}
+document
+  .querySelectorAll('[data-icon]')
+  .forEach((node) => node.prepend(icon(node.dataset.icon)));
+function outputProfiles() {
+  return overview ?? doc.profiles.filter((item) => !item.common);
+}
+function navigation(page, id) {
+  const profiles = outputProfiles();
+  q('#new-output').hidden = !overview && !resolved[doc?.commonProfileId];
+  q('#output-count').textContent = String(profiles.length);
+  const list = q('#output-navigation');
+  list.replaceChildren();
+  for (const profile of profiles) {
+    const link = el('a');
+    link.href = '#subscriptions/' + profile.id;
+    link.append(icon('user'), el('span', profile.name));
+    list.append(link);
+  }
+  const hash =
+    '#' +
+    page +
+    (page === 'subscriptions' && profiles.some((p) => p.id === id)
+      ? '/' + id
+      : '');
+  document.querySelectorAll('nav a').forEach((node) => {
+    if (node.hash === hash) node.setAttribute('aria-current', 'page');
+    else node.removeAttribute('aria-current');
+  });
+}
 function render() {
-  if (!doc) return;
+  if (!doc && !overview) return;
   if (routeHash !== location.hash) q('#notification').hidden = true;
   q('#workspace aside').classList.remove('menu-open');
   q('#nav-toggle').setAttribute('aria-expanded', 'false');
@@ -693,7 +811,7 @@ function render() {
   if (['versions', 'publish'].includes(page)) page = 'subscriptions';
   if (page === 'overview' || !titles[page]) page = 'subscriptions';
   const broken =
-    doc.commonProfileId &&
+    doc?.commonProfileId &&
     (!resolved[doc.commonProfileId] ||
       (page === 'subscriptions' && id && !resolved[id]));
   if (
@@ -709,26 +827,39 @@ function render() {
   document
     .querySelectorAll('[data-page]')
     .forEach((node) => (node.hidden = true));
-  document.querySelectorAll('nav a').forEach((node) => {
-    const navigationPage = ['operations', 'security', 'advanced'].includes(page)
-      ? 'preferences'
-      : page;
-    if (node.hash === '#' + navigationPage)
-      node.setAttribute('aria-current', 'page');
-    else node.removeAttribute('aria-current');
-  });
+  navigation(page, id);
   q('#page-title').textContent = titles[page];
   document.title = titles[page] + ' · clash订阅管理';
+  if (overview) {
+    q('#scope').hidden = true;
+    q('#open-import').hidden = false;
+    q('[data-page="subscriptions"]').hidden = false;
+    subscriptionsPage();
+    return;
+  }
   activeProfile = doc.commonProfileId ?? doc.defaultProfile;
   editorSection = '';
-  q('#scope').textContent = '共享配置';
-  q('#scope').hidden = !['nodes', 'policies', 'rules', 'settings'].includes(
-    page,
-  );
+  q('#scope').textContent = [
+    'operations',
+    'security',
+    'advanced',
+    'preferences',
+  ].includes(page)
+    ? '系统管理'
+    : page === 'subscriptions'
+      ? '我的订阅'
+      : '共享配置';
+  q('#scope').hidden = false;
   q('#open-import').hidden =
-    !doc.commonProfileId ||
     !resolved[doc.commonProfileId] ||
-    !['nodes', 'policies', 'rules', 'settings'].includes(page);
+    ![
+      'subscriptions',
+      'sources',
+      'nodes',
+      'policies',
+      'rules',
+      'settings',
+    ].includes(page);
   if (!doc.commonProfileId) {
     if (['advanced', 'operations', 'security', 'preferences'].includes(page)) {
       q('[data-page="' + page + '"]').hidden = false;
@@ -747,7 +878,13 @@ function render() {
     const profile = doc.profiles.find((item) => item.id === id && !item.common);
     if (profile) {
       activeProfile = id;
-      q('#scope').textContent = '仅对订阅「' + profile.name + '」生效';
+      if (section)
+        q('#scope').textContent = '仅对订阅「' + profile.name + '」生效';
+      else {
+        const home = el('a', '我的订阅');
+        home.href = '#subscriptions';
+        q('#scope').replaceChildren(home);
+      }
       q('#scope').hidden = false;
       q('#page-title').textContent = profile.name;
       q('#open-import').hidden = true;
@@ -772,21 +909,16 @@ function render() {
     editorSection = page;
     mountEditors();
     editors();
-    if (page === 'nodes') sourcesPage();
-  } else if (page === 'subscriptions')
+  } else if (page === 'sources') sourcesPage();
+  else if (page === 'subscriptions')
     activeProfile !== doc.commonProfileId
-      ? subscriptionDetail(current())
+      ? subscriptionDetail(current(), section)
       : subscriptionsPage();
   else if (page === 'operations') operationsPage();
   else if (page === 'security')
     securityPage().catch((error) => notify(error.message, true));
   else if (page === 'advanced') advancedPage();
   else if (page === 'preferences') preferencesPage();
-  if (['operations', 'security', 'advanced'].includes(page)) {
-    const back = el('a', '← 返回设置', 'settings-back');
-    back.href = '#preferences';
-    q('#' + page + '-view').prepend(back);
-  }
 }
 function migration() {
   const host = q('#migration-view');
@@ -1381,7 +1513,7 @@ function subscriptionsPage(incremental = false, destination) {
   create.hidden = true;
   const name = field(
     '新订阅名称',
-    '订阅 ' + String(doc.profiles.filter((item) => !item.common).length + 1),
+    '订阅 ' + String(outputProfiles().length + 1),
   );
   toolbar.append(
     button(
@@ -1394,7 +1526,9 @@ function subscriptionsPage(incremental = false, destination) {
       true,
     ),
   );
-  const createForm = form(create, [name], '创建订阅', () => {
+  toolbar.querySelector('button').id = 'create-output';
+  const createForm = form(create, [name], '创建订阅', async () => {
+    await ensureFull(true);
     const nodes = allNodes().filter((node) =>
       resolution(doc.commonProfileId).sourceIds.includes(node.sourceId),
     );
@@ -1404,7 +1538,7 @@ function subscriptionsPage(incremental = false, destination) {
       sourceIds: [...new Set(nodes.map((node) => node.sourceId))],
     });
   });
-  const profiles = doc.profiles.filter((item) => !item.common);
+  const profiles = outputProfiles();
   const cancel = createForm.querySelector('.form-actions .secondary'),
     reset = cancel.onclick;
   cancel.textContent = '取消';
@@ -1428,38 +1562,42 @@ function subscriptionsPage(incremental = false, destination) {
   }
   for (const profile of profiles) {
     const card = el('div', undefined, 'output-card'),
-      live = online(profile),
-      nodes = allNodes().filter((node) => included(profile, node));
+      live = overview ? profile.live : !!online(profile)?.activeReleaseId,
+      count = overview
+        ? profile.count
+        : allNodes().filter((node) => included(profile, node)).length;
     card.append(
       el('h3', profile.name),
       el(
         'p',
-        nodes.length +
+        count +
           ' 个可见入选节点 · ' +
-          (profile.nodeSelection?.followSourceIds?.length
-            ? profile.nodeSelection.nodeIds?.length
-              ? '固定 + 跟随来源'
-              : '跟随来源'
-            : profile.nodeSelection?.nodeIds
-              ? '固定选择'
-              : '动态范围') +
+          (overview
+            ? profile.selection
+            : profile.nodeSelection?.followSourceIds?.length
+              ? profile.nodeSelection.nodeIds?.length
+                ? '固定 + 跟随来源'
+                : '跟随来源'
+              : profile.nodeSelection?.nodeIds
+                ? '固定选择'
+                : '动态范围') +
           ' · ' +
-          (profile.routingPlanId
-            ? '单独路由'
-            : profile.trafficRuleGroupIds?.operation === 'prepend'
-              ? '通用路由 + 本订阅例外'
-              : '通用路由'),
+          (overview
+            ? profile.routing
+            : profile.routingPlanId
+              ? '单独路由'
+              : profile.trafficRuleGroupIds?.operation === 'prepend'
+                ? '通用路由 + 本订阅例外'
+                : '通用路由'),
         'hint',
       ),
       el(
         'p',
-        live?.activeReleaseId
-          ? '在线 · 最近一次确认的结果继续分发'
-          : '尚未更新或已停止分发',
+        live ? '在线 · 最近一次确认的结果继续分发' : '尚未更新或已停止分发',
         'status-line',
       ),
     );
-    if (!resolved[profile.id])
+    if (!overview && !resolved[profile.id])
       card.append(
         el(
           'p',
@@ -1477,14 +1615,7 @@ function subscriptionsPage(incremental = false, destination) {
         true,
       ),
       button('复制已有链接', () => copyExisting(profile)),
-      button('复制为另一个订阅', () => {
-        const next = prompt('新订阅名称', profile.name + ' 副本');
-        if (next)
-          return command('create-subscription', {
-            name: next,
-            copyFrom: profile.id,
-          });
-      }),
+      duplicateButton(profile),
     );
     card.append(actions);
     card.dataset.liveKey = profile.id;
@@ -1494,57 +1625,30 @@ function subscriptionsPage(incremental = false, destination) {
     cards.append(card);
   }
 }
-function subscriptionDetail(profile) {
+function duplicateButton(profile) {
+  return button('复制为另一个订阅', async () => {
+    const next = prompt('新订阅名称', profile.name + ' 副本');
+    if (!next) return;
+    if (overview && !canLeave()) return;
+    await ensureFull(true);
+    return command('create-subscription', {
+      name: next,
+      copyFrom: profile.id,
+      scope: 'common',
+      profileId: doc.commonProfileId,
+    });
+  });
+}
+function subscriptionDetail(profile, section) {
   const host = q('#subscriptions-view');
   host.replaceChildren();
-  const box = article(
-    host,
-    '配置范围与差异',
-    '这里的选择与调整只对本订阅生效。预览、更新、链接和历史都在这里完成。',
-  );
-  box.append(
-    button('← 返回订阅列表', () => {
-      location.hash = 'subscriptions';
-    }),
-  );
-  const live = online(profile);
-  const overview = el('div', undefined, 'subscription-overview');
-  for (const [value, label] of [
-    [
-      allNodes().filter((node) => included(profile, node)).length,
-      '候选节点（去重前）',
-    ],
-    [(profile.outputs ?? doc.outputs).length, '输出格式'],
-    [routedGroupCount(profile), '使用的策略组'],
-  ]) {
-    const item = el('div');
-    item.append(el('strong', String(value)), el('span', label));
-    overview.append(item);
-  }
-  box.append(
-    overview,
-    el('p', '第一步：选择节点范围，按需调整与通用配置不同的部分。', 'hint'),
-  );
-  box.append(
-    el(
-      'p',
-      live?.activeReleaseId
-        ? '在线 · 编辑保存不会立即改变下载内容'
-        : '尚未更新或已停止分发',
-      'notice',
-    ),
-  );
-  details(box, '包含的节点、输出格式与自动更新', (panel) =>
-    selectionForm(panel, profile),
-  );
-  const names = details(box, '节点在本订阅中的名称', (panel) =>
-    subscriptionNames(panel, profile.id),
-  );
-  names.dataset.subscriptionNames = profile.id;
-  details(box, '发布节点顺序', (panel) =>
-    subscriptionOrder(panel, profile),
-  ).dataset.subscriptionOrder = profile.id;
+  const formats = (profile.outputs ?? doc.outputs)
+    .map((id) => (id === 'mihomo' ? 'Mihomo' : 'URI'))
+    .join(' / ');
+  const live = !!online(profile)?.activeReleaseId;
   const rows = [
+    ['range', '节点范围', '固定选择、跟随来源、排除个别节点', 'nodes'],
+    ['names', '名称与排序', '仅在本订阅改名、调整发布顺序', 'edit'],
     [
       'policies',
       '策略组',
@@ -1552,16 +1656,18 @@ function subscriptionDetail(profile) {
       profile.additionalPolicyGroupIds?.length ||
       profile.excludedPolicyGroupIds?.length
         ? '有本订阅策略差异（调整、增加或排除）'
-        : '使用通用策略',
+        : '继承共享策略，可单独覆盖或新增',
+      'groups',
     ],
     [
-      'rules',
-      '路由',
+      'routing',
+      '分流规则',
       profile.routingPlanId
         ? '单独设置整套路由'
         : profile.trafficRuleGroupIds?.operation === 'prepend'
           ? '通用路由 + 本订阅例外'
-          : '使用通用路由',
+          : '继承共享规则，可添加例外或独立路由',
+      'rules',
     ],
     [
       'settings',
@@ -1572,97 +1678,234 @@ function subscriptionDetail(profile) {
               Object.hasOwn(resolved[doc.commonProfileId].settings, key),
             )
           ? '使用通用值，并移除部分客户端字段'
-          : '使用通用设置',
+          : '继承共享设置，可覆盖端口、DNS、TUN',
+      'settings',
     ],
+    ['formats', '输出格式', formats, 'format'],
+    [
+      'automatic',
+      '自动更新',
+      '本地修改' +
+        (profile.followNodeEdits ? '已开启' : '已关闭') +
+        ' · 外部刷新' +
+        (profile.autoRefresh ? '已开启' : '已关闭'),
+      'refresh',
+    ],
+    ['links', '订阅链接', '复制、创建独立链接、到期与撤销', 'link'],
+    ['history', '发布记录', '查看在线版本、回退历史版本', 'time'],
+    ['manage', '订阅管理', '重命名、复制为新订阅、停发与删除', 'more'],
   ];
-  for (const [section, title, summary] of rows) {
-    const row = el('div', undefined, 'summary-row'),
-      text = el('div', title);
-    text.append(el('small', summary));
-    row.append(
-      text,
-      button('调整' + title, () => {
-        if (section === 'rules') routeDifferences(box, profile);
-        else location.hash = 'subscriptions/' + profile.id + '/' + section;
-      }),
-    );
-    box.append(row);
+  const selected = rows.find(([key]) => key === section);
+  const go = (key) => '#subscriptions/' + profile.id + '/' + key;
+  if (selected) {
+    q('#page-title').textContent = profile.name + ' · ' + selected[1];
+    const back = el('div', undefined, 'flow-back');
+    back.append(button('← 返回订阅详情', () => backToOutput(profile.id)));
+    host.append(back);
+    const panel = article(host, selected[1], selected[2]);
+    if (section === 'range') selectionForm(panel, profile);
+    if (section === 'names') {
+      const names = details(panel, '节点在本订阅中的名称', (panel) =>
+        subscriptionNames(panel, profile.id),
+      );
+      names.dataset.subscriptionNames = profile.id;
+      details(panel, '发布节点顺序', (panel) =>
+        subscriptionOrder(panel, profile),
+      ).dataset.subscriptionOrder = profile.id;
+    }
+    if (section === 'routing') routeDifferences(panel, profile);
+    if (section === 'formats') {
+      const formatSet = new Set(profile.outputs ?? doc.outputs),
+        mihomo = check('输出 Mihomo 配置', formatSet.has('mihomo')),
+        uri = check('输出 URI 节点列表', formatSet.has('uri'));
+      form(panel, [mihomo, uri], '保存输出格式', () =>
+        command('save-subscription', {
+          section,
+          outputs: [
+            ...(mihomo.control.checked ? ['mihomo'] : []),
+            ...(uri.control.checked ? ['uri'] : []),
+          ],
+        }),
+      );
+    }
+    if (section === 'automatic') {
+      const followEdits = check(
+          '自动发布已选本地节点的修改',
+          profile.followNodeEdits === true,
+        ),
+        auto = check(
+          '按上次确认的配置自动刷新外部内容',
+          profile.autoRefresh ?? !doc.commonProfileId,
+        );
+      form(
+        panel,
+        [
+          followEdits,
+          el(
+            'p',
+            '确认发布后，修改已选本地节点的连接参数、名称或标签时会更新原链接。新增、删除和停用仍需手动确认。',
+            'hint',
+          ),
+          auto,
+          el(
+            'p',
+            '外部内容按上次确认的配置更新，未发布的修改不会随之上线。',
+            'hint',
+          ),
+        ],
+        '保存自动更新',
+        () =>
+          command('save-subscription', {
+            section,
+            autoRefresh: auto.control.checked,
+            followNodeEdits: followEdits.control.checked,
+          }),
+      );
+    }
+    if (section === 'links' || section === 'history') {
+      const body = el('div', '正在读取…');
+      panel.append(body);
+      (section === 'links' ? linksPage : historyPage)(body, profile).catch(
+        (error) => {
+          body.textContent = error.message;
+          body.className = 'notice warning';
+        },
+      );
+    }
+    if (section === 'manage') {
+      const name = field('订阅名称', profile.name);
+      form(panel, [name], '保存订阅名称', () =>
+        command('save-subscription', {
+          section: 'name',
+          name: name.control.value,
+        }),
+      );
+      panel.append(duplicateButton(profile));
+      panel.append(
+        el('p', '停发不删除配置；撤销链接无法收回客户端已保存的节点。', 'hint'),
+      );
+      panel.append(
+        button('停止分发', async () => {
+          const pointer = online(profile);
+          if (!pointer?.activeReleaseId) {
+            notify('当前没有在线内容。');
+            return;
+          }
+          if (!confirm('停止「' + profile.name + '」所有链接的后续下载？'))
+            return;
+          await api('/api/publications', {
+            method: 'POST',
+            body: JSON.stringify({
+              publicationId: pointer.id,
+              expectedReleaseId: pointer.activeReleaseId,
+              releaseId: null,
+            }),
+          });
+          await statuses();
+          render();
+          notify('已停止分发。');
+        }),
+        button('删除订阅并撤销链接', () => {
+          if (
+            confirm(
+              '删除「' +
+                profile.name +
+                '」及其全部发布版本？所有链接将立即失效，无法回退。通用配置和其他订阅保留。',
+            )
+          )
+            return command('delete-subscription', { confirmStopped: true });
+        }),
+      );
+    }
+    return;
   }
-  if (profile.routingPlanId)
-    box.append(
-      button('编辑独立路由', () => {
-        location.hash = 'subscriptions/' + profile.id + '/rules';
-      }),
-    );
-  const delivery = article(
-    host,
-    '第二步：检查、发布与订阅链接',
-    '先检查实际输出，再确认更新。URI 只包含节点，不包含路由、策略组或 DNS。',
+  const hero = el('div', undefined, 'desk-title'),
+    heading = el('div');
+  const title = el('h2', profile.name);
+  title.append(
+    el('small', live ? '在线' : '未分发', live ? 'online' : 'offline'),
   );
+  heading.append(
+    title,
+    el(
+      'p',
+      formats +
+        ' · ' +
+        allNodes().filter((node) => included(profile, node)).length +
+        ' 个候选节点 · ' +
+        routedGroupCount(profile) +
+        ' 个策略组',
+      'hint',
+    ),
+  );
+  const actions = el('div', undefined, 'desk-tools');
+  const links = el('a', '订阅链接');
+  links.href = go('links');
+  links.prepend(icon('link'));
   const target = select(
-    '输出格式',
+    '预览格式',
     (profile.outputs ?? doc.outputs).map((id) => [
       id,
       id === 'mihomo' ? 'Mihomo / Clash Meta' : 'URI 节点链接',
     ]),
   );
-  delivery.append(target.wrap);
-  const previewHost = el('div');
+  const previewHost = el('div'),
+    currentLink = el('div');
+  currentLink.id = 'subscription-current-link';
+  const preview = button(
+    '检查并预览',
+    async () => {
+      await previewSubscription(profile, target.control.value, previewHost);
+      previewHost.scrollIntoView({ block: 'nearest' });
+    },
+    true,
+  );
+  preview.prepend(icon('publish'));
   target.control.onchange = () => {
     previews.delete(profile.id);
     previewHost.replaceChildren();
   };
-  delivery.append(
-    button(
-      '检查并预览',
-      () => previewSubscription(profile, target.control.value, previewHost),
-      true,
-    ),
+  actions.append(links);
+  if (target.control.options.length > 1) actions.append(target.wrap);
+  actions.append(preview);
+  hero.append(heading, actions);
+  const scope = el(
+    'p',
+    '这里的调整只影响「' +
+      profile.name +
+      '」，共享配置保持不变。保存后需确认发布才会更新订阅。',
+    'scope-note',
   );
-  const currentLink = el('div');
-  currentLink.id = 'subscription-current-link';
-  delivery.append(previewHost, currentLink);
-  details(delivery, '管理订阅链接', (panel) => linksPage(panel, profile));
-  details(host, '更新记录与回退', (panel) =>
-    run(() => historyPage(panel, profile)),
+  scope.prepend(icon('lock'));
+  const grid = el('div', undefined, 'desk-grid');
+  for (const [title, items] of [
+    ['配置内容', rows.slice(0, 5)],
+    ['分发与管理', rows.slice(5)],
+  ]) {
+    const group = el('div'),
+      list = el('div', undefined, 'desk-list');
+    group.append(el('h3', title), list);
+    for (const [key, label, summary, symbol] of items) {
+      const link = el('a'),
+        text = el('span');
+      link.href = go(key);
+      link.setAttribute('aria-label', label);
+      text.append(el('strong', label), el('small', summary));
+      link.append(icon(symbol), text, icon('arrow'));
+      list.append(link);
+    }
+    grid.append(group);
+  }
+  host.append(
+    hero,
+    scope,
+    currentLink,
+    previewHost,
+    grid,
+    button('← 返回订阅列表', () => {
+      location.hash = 'subscriptions';
+    }),
   );
-  details(host, '停止分发与删除', (panel) => {
-    panel.append(
-      el('p', '停发不删除配置；撤销链接无法收回客户端已保存的节点。', 'hint'),
-    );
-    panel.append(
-      button('停止分发', async () => {
-        const pointer = online(profile);
-        if (!pointer?.activeReleaseId) {
-          notify('当前没有在线内容。');
-          return;
-        }
-        if (!confirm('停止「' + profile.name + '」所有链接的后续下载？'))
-          return;
-        await api('/api/publications', {
-          method: 'POST',
-          body: JSON.stringify({
-            publicationId: pointer.id,
-            expectedReleaseId: pointer.activeReleaseId,
-            releaseId: null,
-          }),
-        });
-        await statuses();
-        render();
-        notify('已停止分发。');
-      }),
-      button('删除订阅并撤销链接', () => {
-        if (
-          confirm(
-            '删除「' +
-              profile.name +
-              '」及其全部发布版本？所有链接将立即失效，无法回退。通用配置和其他订阅保留。',
-          )
-        )
-          return command('delete-subscription', { confirmStopped: true });
-      }),
-    );
-  });
 }
 function routedGroupCount(profile) {
   return resolved[profile.id]?.policyGroupIds.length ?? 0;
@@ -1919,12 +2162,11 @@ function subscriptionOrder(host, profile) {
 function selectionForm(host, profile) {
   const r = resolved[profile.id],
     s = r.nodeSelection ?? {},
-    name = field('订阅名称', profile.name),
     all = check(
       '跟随全部来源（包括未来新增来源，可排除节点）',
       !s.sourceIds && !s.nodeIds,
     ),
-    fields = [name, all],
+    fields = [all],
     checks = [],
     follow = [];
   for (const source of doc.sources) {
@@ -1997,30 +2239,10 @@ function selectionForm(host, profile) {
         'notice',
       ),
     );
-  const formatSet = new Set(profile.outputs ?? doc.outputs),
-    mihomo = check('输出 Mihomo 配置', formatSet.has('mihomo')),
-    uri = check('输出 URI 节点列表', formatSet.has('uri')),
-    followEdits = check(
-      '自动发布已选本地节点的修改',
-      profile.followNodeEdits === true,
-    ),
-    auto = check(
-      '按上次确认的配置自动刷新外部内容',
-      profile.autoRefresh ?? !doc.commonProfileId,
-    );
   fields.push(
-    mihomo,
-    uri,
-    followEdits,
     el(
       'p',
-      '确认更新订阅后生效。修改已选本地节点的连接参数、名称或标签时自动更新原链接，不发布其他草稿。新增、删除和停用仍需手动确认。',
-      'hint',
-    ),
-    auto,
-    el(
-      'p',
-      '固定选择不会授权未来节点；跟随来源会包含后续新增节点，取消个别节点可将其排除。节点范围和自动更新只有在更新订阅确认后才影响线上。',
+      '固定选择不会授权未来节点。跟随来源会包含后续新增节点，可取消勾选以排除。确认发布后生效。',
       'hint',
     ),
   );
@@ -2047,7 +2269,7 @@ function selectionForm(host, profile) {
         exclusions.add(id);
     }
     return command('save-subscription', {
-      name: name.control.value,
+      section: 'range',
       sourceIds,
       nodeIds: [
         ...retainedMissing,
@@ -2058,12 +2280,6 @@ function selectionForm(host, profile) {
       followSourceIds: dynamic,
       excludeNodeIds: [...exclusions],
       followAll: all.control.checked,
-      outputs: [
-        ...(mihomo.control.checked ? ['mihomo'] : []),
-        ...(uri.control.checked ? ['uri'] : []),
-      ],
-      autoRefresh: auto.control.checked,
-      followNodeEdits: followEdits.control.checked,
     });
   });
 }
@@ -2911,12 +3127,18 @@ q('#nav-toggle').onclick = () => {
   const open = q('#workspace aside').classList.toggle('menu-open');
   q('#nav-toggle').setAttribute('aria-expanded', String(open));
 };
-document.querySelectorAll('#main-navigation a').forEach((link) =>
-  link.addEventListener('click', () => {
-    q('#workspace aside').classList.remove('menu-open');
-    q('#nav-toggle').setAttribute('aria-expanded', 'false');
-  }),
-);
+q('#main-navigation').addEventListener('click', (event) => {
+  if (!event.target.closest('a,button')) return;
+  q('#workspace aside').classList.remove('menu-open');
+  q('#nav-toggle').setAttribute('aria-expanded', 'false');
+});
+q('#new-output').onclick = () => {
+  if (busy || !canLeave()) return;
+  if (location.hash !== '#subscriptions')
+    history.pushState(null, '', '#subscriptions');
+  render();
+  q('#create-output')?.click();
+};
 q('#reauth').onclick = () => q('#disconnect').click();
 q('#disconnect').onclick = () =>
   run(async () => {
@@ -2926,6 +3148,7 @@ q('#disconnect').onclick = () =>
     } finally {
       token = '';
       doc = undefined;
+      overview = undefined;
       content = '';
       catalog = {};
       resolved = {};
@@ -2956,7 +3179,13 @@ addEventListener('focus', () => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void checkForChanges();
 });
-q('#open-import').onclick = () => run(openImport);
+q('#open-import').onclick = () =>
+  run(async () => {
+    if (!canLeave()) return;
+    await ensureFull(false);
+    render();
+    openImport();
+  });
 q('#close-import').onclick = () => {
   if (canLeave()) {
     markPending(false);
@@ -2975,11 +3204,29 @@ q('#import-dialog').addEventListener('cancel', (event) => {
 addEventListener('hashchange', () => {
   if (!loaded) return;
   if (busy || !canLeave()) {
-    history.replaceState(null, '', routeHash);
+    history.replaceState(
+      null,
+      '',
+      routeHash || location.pathname + location.search,
+    );
     return;
   }
   markPending(false);
-  render();
+  const navigate = () => {
+    render();
+    window.scrollTo(0, 0);
+  };
+  if (overview && !listRoute())
+    void run(async () => {
+      try {
+        await ensureFull(false);
+        navigate();
+      } catch (error) {
+        history.replaceState(null, '', routeHash);
+        throw error;
+      }
+    });
+  else navigate();
 });
 addEventListener('beforeunload', (event) => {
   if (pending) {

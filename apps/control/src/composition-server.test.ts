@@ -327,6 +327,61 @@ describe('composition publication HTTP boundary', () => {
       await t.close();
     }
   });
+  it('saves subscription sections independently and rejects unknown sections', async () => {
+    const test = await setup();
+    try {
+      const edit = (section: string, fields: Record<string, unknown>) =>
+        test.command({
+          action: 'save-subscription',
+          scope: 'subscription',
+          profileId: test.profile.id,
+          section,
+          ...fields,
+        });
+      const read = async () => {
+        const response = await test.request('/api/composition');
+        const { documentJson } = (await response.json()) as {
+          documentJson: string;
+        };
+        return (
+          JSON.parse(documentJson) as { profiles: { id: string }[] }
+        ).profiles.find((p) => p.id === test.profile.id);
+      };
+      const initial = await read();
+      expect(
+        (
+          await edit('formats', {
+            outputs: ['uri'],
+            name: 'ignored',
+            nodeIds: [],
+          })
+        ).status,
+      ).toBe(200);
+      expect(await read()).toEqual({ ...initial, outputs: ['uri'] });
+      expect(
+        (
+          await edit('automatic', {
+            autoRefresh: false,
+            followNodeEdits: true,
+            outputs: ['mihomo'],
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await edit('name', { name: 'isolated', autoRefresh: true })).status,
+      ).toBe(200);
+      expect((await edit('other', {})).ok).toBe(false);
+      expect(await read()).toEqual({
+        ...initial,
+        outputs: ['uri'],
+        name: 'isolated',
+        autoRefresh: false,
+        followNodeEdits: true,
+      });
+    } finally {
+      await test.close();
+    }
+  });
   it('follows only approved local edits across ID changes, keeping aliases and unrelated drafts isolated', async () => {
     const test = await setup();
     try {
@@ -556,6 +611,45 @@ describe('composition publication HTTP boundary', () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       const prior = (await snapshot.json()) as { revision: string };
+      for (const view of ['overview', 'changes']) {
+        const response = await test.request(
+          '/api/console-state?fresh=1&view=' + view,
+        );
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        expect(response.headers.get('content-encoding')).toBeNull();
+        const data = (await response.json()) as Record<string, unknown>;
+        expect(data.revision).toBe(prior.revision);
+        expect(Object.keys(data).sort()).toEqual([
+          ...(view === 'overview' ? ['overview'] : []),
+          'revision',
+          'sections',
+          'updating',
+        ]);
+        if (view === 'overview')
+          expect(data.overview).toContainEqual(
+            expect.objectContaining({ name: 'temporary fixture' }),
+          );
+      }
+      const script = async (encoding: string, tag?: string) =>
+        fetch(test.origin + '/app.js', {
+          headers: {
+            'accept-encoding': encoding,
+            ...(tag ? { 'if-none-match': tag } : {}),
+          },
+        });
+      const raw = await (await script('identity')).text();
+      for (const coding of ['br', 'gzip']) {
+        const asset = await script(coding);
+        expect(asset.headers.get('vary')).toBe('Accept-Encoding');
+        expect(asset.headers.get('content-encoding')).toBe(coding);
+        expect(await asset.text()).toBe(raw);
+        expect((await script(coding, asset.headers.get('etag')!)).status).toBe(
+          304,
+        );
+      }
+      expect(
+        (await script('gzip;q=0, br;q=0')).headers.get('content-encoding'),
+      ).toBeNull();
       expect((await fetch(test.origin + '/api/console-state')).status).toBe(
         401,
       );
