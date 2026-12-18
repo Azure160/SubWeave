@@ -473,7 +473,6 @@ export function mountWorkspace(ctx) {
     doc,
     catalog,
     resolve,
-    groupOptions,
     inspectNode,
     ctx,
   });
@@ -1513,6 +1512,96 @@ export function mountWorkspace(ctx) {
     if (library.childElementCount > 1) a.append(library);
     searchList(a, bar, '搜索规则组或出口');
   }
+  // Older editors saved terminal assignments separately from fixed members.
+  // Only offer a reset when the existing command can target one unambiguous rule.
+  function policyAssignments() {
+    const result = new Map();
+    if (!currentVersion().common) return result;
+    const r = resolve();
+    const active = new Set(r.assignmentRuleIds);
+    const sources = new Map(doc().sources.map((s) => [s.id, s]));
+    const matches = new Map();
+    for (const rule of doc().assignmentRules) {
+      if (!active.has(rule.id)) continue;
+      const m = rule.matcher;
+      const pair = m.type === 'all' && m.expressions.length === 2;
+      const from = pair ? m.expressions.find((e) => e.type === 'source') : m;
+      if (from?.type !== 'source' || from.sourceIds.length !== 1) continue;
+      const source = sources.get(from.sourceIds[0]);
+      if (!source || !r.sourceIds.includes(source.id)) continue;
+      const ids = pair
+        ? m.expressions.find((e) => e.type === 'node-id')?.ids
+        : undefined;
+      if (pair && ids?.length !== 1) continue;
+      const nodeId = ids?.[0];
+      const key = source.id + ':' + (nodeId ?? '');
+      matches.set(key, (matches.get(key) ?? 0) + 1);
+      if (
+        !rule.terminal ||
+        rule.actions.length !== 1 ||
+        rule.actions[0].type !== 'add-to-group'
+      )
+        continue;
+      const id = rule.actions[0].groupId;
+      if (!result.has(id)) result.set(id, []);
+      result.get(id).push({ source, nodeId, key });
+    }
+    for (const entries of result.values())
+      for (const entry of entries) entry.unique = matches.get(entry.key) === 1;
+    return result;
+  }
+  function assignmentPanel(panel, g, entries) {
+    note(
+      panel,
+      '这些分配会在固定成员和动态来源之外生效。移除后仍按现有成员设置和其他匹配规则计算。',
+    );
+    const nodes = new Map();
+    for (const { source, nodeId, unique } of entries) {
+      if (nodeId && !nodes.has(source.id))
+        nodes.set(
+          source.id,
+          new Map(
+            (catalog()[source.id] ?? []).map((n) => [
+              n.id,
+              (source.namePrefix ?? '') + n.name,
+            ]),
+          ),
+        );
+      const label = nodeId
+        ? (source.nodeNames?.[nodeId] ??
+          nodes.get(source.id).get(nodeId) ??
+          '暂不可见 · ' + nodeId.slice(0, 8))
+        : source.name;
+      const actions = summaryRow(
+        panel,
+        label,
+        nodeId ? source.name : '包含之后新增的节点',
+        nodeId ? '节点优先分配' : '来源默认分配',
+      );
+      if (!unique) {
+        actions.append(el('span', '多条规则匹配，请在高级配置中调整', 'hint'));
+        continue;
+      }
+      actions.append(
+        button('移除分配', () => {
+          if (
+            confirm(
+              '移除「' +
+                label +
+                '」到「' +
+                g.name +
+                '」的分配？固定成员和动态来源设置保持不变。',
+            )
+          )
+            return command(nodeId ? 'node-policy' : 'source-default', {
+              sourceId: source.id,
+              nodeId,
+              groupId: '',
+            });
+        }),
+      );
+    }
+  }
   function policyGroups() {
     const host = q('#policies-view');
     host.replaceChildren();
@@ -1535,6 +1624,7 @@ export function mountWorkspace(ctx) {
       'load-balance': '负载均衡',
     };
     const items = groups();
+    const assignments = policyAssignments();
     if (!items.length)
       note(policies, '还没有策略组。新建后可在分流规则中选择它作为出口。');
     for (const g of items) {
@@ -1560,6 +1650,16 @@ export function mountWorkspace(ctx) {
           policyForm(panel, g),
         ),
       );
+      const assigned = assignments.get(g.id);
+      if (assigned?.length)
+        actions.append(
+          panelAction(
+            policies,
+            '已有分配 · ' + assigned.length,
+            '已有分配 · ' + g.name,
+            (panel) => assignmentPanel(panel, g, assigned),
+          ),
+        );
       if (hasOverride)
         actions.append(
           button('移除本版覆盖', () => {
@@ -1677,11 +1777,19 @@ export function mountWorkspace(ctx) {
         if (!control.parentElement.hidden) visible++;
         if (control.checked) selected++;
       }
-      count.textContent =
-        '固定成员 · 已选 ' + selected + ' 项，匹配 ' + visible + ' 项';
+      count.textContent = '已选 ' + selected + ' 项，匹配 ' + visible + ' 项';
     };
     find.oninput = filter;
-    f.append(count, box);
+    f.append(
+      el('h3', '固定成员'),
+      el(
+        'p',
+        '同一节点可以加入多个策略组。取消勾选只移除本组的固定成员，按来源匹配的节点仍会自动加入。',
+        'hint',
+      ),
+      count,
+      box,
+    );
     const first = select('默认出口', []);
     const choices = () => {
       const previous = first.control.value;

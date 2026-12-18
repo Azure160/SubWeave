@@ -21,7 +21,6 @@ export function createNodePage(ui) {
     doc,
     catalog,
     resolve,
-    groupOptions,
     inspectNode,
     ctx,
   } = ui;
@@ -231,16 +230,6 @@ export function createNodePage(ui) {
     form.append(name.wrap, type.wrap, server.wrap, port.wrap, fields, settings);
     const attach = check('保存后加入当前版本', true);
     if ((!node || toCopy) && !ctx.composition) form.append(attach.wrap);
-    const group = select('加入策略组（可选）', [
-      ['', '不加入策略组（节点仍可输出）'],
-      ...groupOptions(),
-    ]);
-    if (!node || toCopy) {
-      if (groupOptions().length) group.control.value = groupOptions()[0][0];
-      attach.control.onchange = () =>
-        (group.wrap.hidden = !attach.control.checked);
-      form.append(group.wrap);
-    }
     submit(
       form,
       toCopy ? '复制到本地' : node ? '应用节点修改' : '保存节点',
@@ -285,9 +274,6 @@ export function createNodePage(ui) {
                 ...sourceOption(local),
                 ...(inline?.id ? { sourceId: inline.id } : {}),
               }),
-          ...(!node || toCopy
-            ? { groupId: attach.control.checked ? group.control.value : '' }
-            : {}),
           proxy: data,
         });
       },
@@ -367,19 +353,11 @@ export function createNodePage(ui) {
     quick.append(el('summary', '粘贴链接 / 批量添加节点'));
     const importForm = el('form'),
       raw = area('节点分享链接或 proxies YAML', '', 5),
-      attach = check('导入后加入当前版本', true),
-      target = select('导入节点加入的策略组', [
-        ['', '不加入策略组'],
-        ...groupOptions(),
-      ]);
-    if (groupOptions().length) target.control.value = groupOptions()[0][0];
-    attach.control.onchange = () =>
-      (target.wrap.hidden = !attach.control.checked);
+      attach = check('导入后加入当前版本', true);
     const importLocal = ctx.composition ? destination() : undefined;
     if (importLocal) importForm.append(importLocal.wrap);
     importForm.append(raw.wrap);
     if (!ctx.composition) importForm.append(attach.wrap);
-    importForm.append(target.wrap);
     note(
       importForm,
       '仅添加节点，跳过组内重复连接。原有规则和客户端设置保持不变。',
@@ -389,7 +367,6 @@ export function createNodePage(ui) {
         ...sourceOption(importLocal),
         nodes: raw.control.value,
         attach: attach.control.checked,
-        groupId: attach.control.checked ? target.control.value : '',
       }),
     );
     quick.append(importForm);
@@ -876,38 +853,33 @@ export function createNodePage(ui) {
           );
           for (const tag of (source.nodeTags?.[node.id] ?? []).slice(0, 12))
             row.append(el('span', tag, 'badge'));
-          const groupRefs = [
-            ...doc().policyGroups,
-            ...doc().profiles.flatMap((p) => p.policyGroupOverrides ?? []),
-          ].filter((group) => group.nodeIds?.includes(node.id));
           const versionRefs = doc().profiles.filter((item) =>
             resolve(item.id).nodeSelection?.nodeIds?.includes(node.id),
           );
-          if (groupRefs.length || versionRefs.length)
+          if (versionRefs.length)
             row.append(
               el(
                 'p',
-                '显式引用：' +
-                  [
-                    ...new Set([
-                      ...groupRefs.map((g) => g.name),
-                      ...versionRefs.map((p) => p.name),
-                    ]),
-                  ].join('、'),
+                '固定选择此节点的订阅：' +
+                  versionRefs.map((p) => p.name).join('、'),
                 'hint',
               ),
             );
           const edit = el('div');
-          const overrides = el('div', undefined, 'inline-panel');
-          overrides.hidden = true;
-          const toggle = el('button', '名称与策略覆盖', 'secondary');
+          const metadataPanel = el('div', undefined, 'inline-panel');
+          metadataPanel.hidden = true;
+          const toggle = el(
+            'button',
+            ctx.composition ? '名称与标签' : '节点别名',
+            'secondary',
+          );
           toggle.type = 'button';
           toggle.setAttribute('aria-expanded', 'false');
           let shown = false;
           toggle.onclick = () => {
-            overrides.hidden = !overrides.hidden;
-            toggle.setAttribute('aria-expanded', String(!overrides.hidden));
-            if (overrides.hidden || shown) return;
+            metadataPanel.hidden = !metadataPanel.hidden;
+            toggle.setAttribute('aria-expanded', String(!metadataPanel.hidden));
+            if (metadataPanel.hidden || shown) return;
             shown = true;
             const naming = el('form'),
               name = input(
@@ -920,7 +892,8 @@ export function createNodePage(ui) {
               (source.nodeTags?.[node.id] ?? []).join(', '),
             );
             if (ctx.composition) naming.append(tags.wrap);
-            submit(naming, '保存节点别名', () =>
+            naming.className = 'node-metadata';
+            submit(naming, ctx.composition ? '保存修改' : '保存节点别名', () =>
               command(ctx.composition ? 'save-node-metadata' : 'save-naming', {
                 sourceId: source.id,
                 nodeId: node.id,
@@ -935,41 +908,12 @@ export function createNodePage(ui) {
                   : {}),
               }),
             );
-            overrides.append(naming);
-            const r = resolve();
-            if (r.sourceIds.includes(source.id)) {
-              const existing = doc()
-                .assignmentRules.filter(
-                  (rule) =>
-                    r.assignmentRuleIds.includes(rule.id) &&
-                    rule.matcher.type === 'all' &&
-                    rule.matcher.expressions.some(
-                      (m) => m.type === 'node-id' && m.ids.includes(node.id),
-                    ),
-                )
-                .sort((a, b) => b.priority - a.priority)[0];
-              const group = select(
-                ctx.composition
-                  ? '此节点优先加入策略组'
-                  : '仅本版：节点优先分配',
-                [['', '恢复来源默认分配'], ...groupOptions()],
-                existing?.actions.find((a) => a.type === 'add-to-group')
-                  ?.groupId ?? '',
-              );
-              const f = el('form');
-              f.append(group.wrap);
-              submit(
-                f,
-                ctx.composition ? '保存节点策略' : '保存本版节点策略',
-                () =>
-                  command('node-policy', {
-                    sourceId: source.id,
-                    nodeId: node.id,
-                    groupId: group.control.value,
-                  }),
-              );
-              overrides.append(f);
-            }
+            naming.lastElementChild.addEventListener('click', () => {
+              metadataPanel.hidden = true;
+              toggle.setAttribute('aria-expanded', 'false');
+              toggle.focus({ preventScroll: true });
+            });
+            metadataPanel.append(naming);
           };
           actions.append(
             button(
@@ -1009,7 +953,7 @@ export function createNodePage(ui) {
                   !confirm(
                     '删除「' +
                       label +
-                      '」并移除它在白名单和策略组中的显式引用？已发布订阅不会立即改变。',
+                      '」并移除草稿中对它的所有显式引用？已发布订阅不会立即改变。',
                   )
                 )
                   return;
@@ -1030,14 +974,12 @@ export function createNodePage(ui) {
           }
           row.prepend(row.querySelector('h3'));
           if (ctx.composition) row.prepend(row.querySelector('.node-pick'));
-          row.append(actions, overrides, edit);
+          row.append(actions, metadataPanel, edit);
           row.dataset.liveKey = source.id + ':' + node.id;
           row._liveVersion = JSON.stringify([
             row.textContent,
             node.revision,
             picked.has(source.id + ':' + node.id),
-            doc().policyGroups.map((group) => [group.id, group.name]),
-            doc().assignmentRules,
           ]);
           target.append(row);
         }

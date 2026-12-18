@@ -1222,7 +1222,7 @@ function sourceCard(source, index, ordered, addNode) {
     },
     (guardPanel) => {
       const guard = source.quotaGuard ?? {},
-        enabled = check('启用额度策略', !!source.quotaGuard),
+        enabled = check('启用额度保护', !!source.quotaGuard),
         action = select(
           '达到保护阈值时',
           [
@@ -1278,7 +1278,7 @@ function sourceCard(source, index, ordered, addNode) {
             'hint',
           ),
         ],
-        '保存额度策略',
+        '保存额度保护',
         () =>
           command('save-quota-guard', {
             sourceId: source.id,
@@ -1453,13 +1453,6 @@ function openImport() {
         : 'nodes',
     ),
     prefix = field('新增节点前缀', '新来源 · '),
-    group = select('新增节点加入策略组', [
-      ['', '暂不分配'],
-      ...resolution(doc.commonProfileId).policyGroupIds.map((id) => [
-        id,
-        doc.policyGroups.find((item) => item.id === id)?.name ?? id,
-      ]),
-    ]),
     metered = check('这是收费机场', false),
     conflictPolicy = select(
       '冲突处理',
@@ -1531,7 +1524,6 @@ function openImport() {
       kind,
       parts,
       prefix,
-      group,
       metered,
       conflictPolicy,
       report,
@@ -1550,7 +1542,6 @@ function openImport() {
             }
           : { template: raw.control.value }),
         prefix: prefix.control.value,
-        groupId: group.control.value,
         metered: metered.control.checked,
         kind: kind.control.value,
         nodes: includeNodes.control.checked,
@@ -1633,7 +1624,7 @@ function openImport() {
   const visibility = () => {
     const base = kind.control.value === 'base';
     parts.hidden = base;
-    prefix.wrap.hidden = group.wrap.hidden = metered.wrap.hidden = base;
+    prefix.wrap.hidden = metered.wrap.hidden = base;
     ruleTarget.wrap.hidden = !includeRules.control.checked;
   };
   f.addEventListener('input', invalidate);

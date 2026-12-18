@@ -249,7 +249,7 @@ try {
   assert.deepEqual(reads, ['overview', 'overview', 'overview', 'editor']);
   await page.getByLabel('搜索节点名称、协议或地址').press('Tab');
   const row = (id) => page.locator('.node-row[data-node-id="' + id + '"]');
-  await row(ids[1]).getByText('名称与策略覆盖', { exact: true }).click();
+  await row(ids[1]).getByText('名称与标签', { exact: true }).click();
   const draft = row(ids[1]).getByLabel('自定义名称（留空恢复来源默认名）', {
     exact: true,
   });

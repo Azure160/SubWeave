@@ -122,7 +122,6 @@ export async function readConsoleState(
     p.extends,
     p.sourceIds,
     p.nodeSelection,
-    p.assignmentRuleIds,
   ]);
   const profilePolicies = document.profiles.map((p) => [
     p.id,
@@ -147,14 +146,12 @@ export async function readConsoleState(
       document.merge,
       sources,
       profileSources,
-      document.policyGroups,
-      profilePolicies,
-      document.assignmentRules,
       document.profiles.map((profile) => [profile.id, profile.name]),
     ]),
     policies: hash([
       document.policyGroups,
       document.assignmentRules,
+      document.profiles.map((p) => p.assignmentRuleIds),
       profilePolicies,
       profileSources,
       document.sources,

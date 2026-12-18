@@ -273,6 +273,13 @@ body.connected{background:#f4f7f7;color:#172f37;--sw-focus:#00796d;--sw-bg:#f4f7
 #workspace #sources-view .node-row>.mini-actions button{font-size:13px;min-height:34px;padding:6px 10px}
 #workspace #sources-view .node-row>.mini-actions{gap:8px}
 #workspace #sources-view .node-row h3{font-size:15px}
+#workspace #sources-view form.node-metadata{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;gap:12px;align-items:end}
+#workspace #sources-view form.node-metadata>*{margin:0;min-width:0}
+#workspace #sources-view form.node-metadata input{margin-bottom:0}
+@media(max-width:900px){
+  #workspace #sources-view form.node-metadata{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #workspace #sources-view form.node-metadata label{grid-column:1/-1}
+}
 #workspace #sources-view .node-row p{margin:3px 0}
 #workspace .empty-group{margin:14px 0 0;border-top:1px dashed var(--sw-border);padding-top:12px}
 #workspace #nodes-view .filter-bar{margin-bottom:0}
