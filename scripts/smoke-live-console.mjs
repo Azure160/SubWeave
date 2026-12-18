@@ -246,6 +246,7 @@ try {
     'showing the change prompt must preserve the visible subscription card',
   );
   await page.getByRole('button', { name: '更新变动内容', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('#reload').disabled);
   assert.equal(
     await card(first.id).getByRole('heading').innerText(),
     '订阅 A 更新',
