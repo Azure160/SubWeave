@@ -295,25 +295,62 @@ try {
     },
   );
   await scenario(
+    '旧节点分配仅在策略组中移除，保留固定成员与来源默认分配',
+    undefined,
+    async ({ page, login, command, read, ready, dismissNext }) => {
+      const group = (await read()).document.policyGroups[0];
+      const sourceId = 'base-nodes',
+        nodeId = group.nodeIds[0];
+      await command('source-default', { sourceId, groupId: group.id });
+      await command('node-policy', { sourceId, nodeId, groupId: group.id });
+      await login('policies');
+      const policies = page.locator('#policies-view');
+      await policies
+        .getByRole('button', { name: '已有分配 · 2', exact: true })
+        .click();
+      const remove = policies
+        .locator('.wp-panel .wp-row')
+        .filter({ hasText: '节点优先分配' })
+        .getByRole('button', { name: '移除分配' });
+      dismissNext();
+      await remove.click();
+      await ready();
+      assert.equal((await read()).document.assignmentRules.length, 2);
+      await remove.click();
+      await ready();
+      await policies
+        .getByRole('button', { name: '已有分配 · 1', exact: true })
+        .waitFor();
+      const draft = (await read()).document;
+      assert.deepEqual(draft.policyGroups[0], group);
+      assert.deepEqual(
+        draft.assignmentRules.map((r) => r.matcher.type),
+        ['source'],
+      );
+    },
+  );
+  await scenario(
     '取消跨表单保存确认后，两个输入都保留且不冒充已保存',
     undefined,
     async ({ page, login, ready, read, dismissNext }) => {
       await login('nodes');
-      await page.getByText('批量管理节点', { exact: true }).click();
+      await page.getByLabel('选择节点：Node-A', { exact: true }).check();
       await page
-        .getByLabel('前缀 / 标签（标签以逗号分隔）', { exact: true })
+        .locator('.node-batch')
+        .getByRole('button', { name: '改标签' })
+        .click();
+      await page
+        .getByLabel('标签（逗号分隔，留空清除）', { exact: true })
         .fill('未保存的批量内容');
       const row = page.locator('.node-row').filter({
         has: page.getByRole('heading', { name: 'Node-A', exact: true }),
       });
-      await row.getByText('名称与策略覆盖', { exact: true }).click();
+      await row.getByText('名称与标签', { exact: true }).click();
       await row
         .getByLabel('自定义名称（留空恢复来源默认名）', { exact: true })
         .fill('未保存的别名');
       dismissNext();
-      await row
-        .getByRole('button', { name: '保存节点别名', exact: true })
-        .click();
+      await row.getByRole('button', { name: '保存修改', exact: true }).click();
       await ready();
       assert.equal(
         await row
@@ -323,7 +360,7 @@ try {
       );
       assert.equal(
         await page
-          .getByLabel('前缀 / 标签（标签以逗号分隔）', { exact: true })
+          .getByLabel('标签（逗号分隔，留空清除）', { exact: true })
           .inputValue(),
         '未保存的批量内容',
       );

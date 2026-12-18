@@ -36,6 +36,22 @@ const list = (value: unknown): string[] => {
   return [...new Set(value)];
 };
 
+/** Old projects may predate the personal flag. Pin the fallback before changing source order. */
+export function defaultLocalSource(sources: ProjectSource[]) {
+  return (
+    sources.find((s) => s.type === 'inline' && s.managed === 'personal') ??
+    sources.find((s) => s.type === 'inline')
+  );
+}
+
+export function guardSourceDeletion(
+  sources: ProjectSource[],
+  source: ProjectSource,
+) {
+  if (defaultLocalSource(sources)?.id === source.id)
+    throw new UserActionError('默认本地分组不能删除。可以改名或删除组内节点。');
+}
+
 /** Draft-only commands: never save, publish, or create a subscription implicitly. */
 export async function editWorkspace(
   payload: Record<string, unknown>,
@@ -175,13 +191,18 @@ export async function editWorkspace(
       (!payload.attach || !resolved.value.policyGroupIds.includes(groupId))
     )
       throw new UserActionError('策略组不属于当前版本，或未选择加入版本');
-    let source = document.sources.find(
-      (item) => item.type === 'inline' && item.managed === 'personal',
-    );
+    const specified = payload.sourceId !== undefined;
+    let source = specified
+      ? document.sources.find((item) => item.id === payload.sourceId)
+      : document.sources.find(
+          (item) => item.type === 'inline' && item.managed === 'personal',
+        );
+    if (specified && source?.type !== 'inline')
+      throw new UserActionError('请选择现有本地分组，外部订阅和文件来源只读。');
     if (!source) {
       source = {
         id: workspaceId('personal'),
-        name: '我的节点',
+        name: '本地维护',
         type: 'inline',
         managed: 'personal',
         priority: 100,
@@ -193,6 +214,15 @@ export async function editWorkspace(
     const previousIds = nodeCatalog(source.content, source.id).map(
       (node) => node.id,
     );
+    if (
+      profile.common &&
+      previousIds.length &&
+      !resolved.value.sourceIds.includes(source.id) &&
+      payload.confirmAttachSource !== true
+    )
+      throw new UserActionError(
+        '该分组当前不在通用配置中，请先确认将整个分组重新加入。',
+      );
     const incoming = isProxyRecord(payload.proxy)
       ? stringify({ proxies: [payload.proxy] })
       : text(payload.nodes, '节点链接或 YAML');
@@ -245,7 +275,11 @@ export async function editWorkspace(
             rule.matcher.type === 'source' &&
             rule.matcher.sourceIds.includes(source.id),
         );
-        if (!hasDefault) {
+        if (
+          !hasDefault &&
+          !previousIds.length &&
+          source.managed === 'personal'
+        ) {
           const id = workspaceId('personal-default');
           document.assignmentRules.push({
             id,
@@ -1245,16 +1279,46 @@ export async function editWorkspace(
     }
   } else if (payload.action === 'create-local-source') {
     const id = workspaceId('local');
+    const name = text(payload.name, '本地分组名称').trim();
+    if (document.sources.some((s) => s.name.trim() === name))
+      throw new UserActionError('来源名称已存在，请换一个分组名称。');
+    const firstLocal = !defaultLocalSource(document.sources);
+    const defaultId =
+      firstLocal && profile.common ? workspaceId('personal') : undefined;
+    if (defaultId) {
+      if (name === '本地维护')
+        throw new UserActionError('本地维护是默认分组，请使用其他名称。');
+      document.sources.push({
+        id: defaultId,
+        name: '本地维护',
+        type: 'inline',
+        managed: 'personal',
+        priority: 100,
+        content: 'proxies: []\n',
+      });
+    }
     document.sources.push({
       id,
       type: 'inline',
-      name: text(payload.name, '本地节点集合名称').trim(),
+      name,
+      ...(firstLocal && !defaultId ? { managed: 'personal' as const } : {}),
       priority: Math.max(
         -1_000_000,
-        Math.min(...document.sources.map((source) => source.priority)) - 10,
+        document.sources.length
+          ? Math.min(...document.sources.map((source) => source.priority)) - 10
+          : 100,
       ),
       content: 'proxies: []\n',
     });
+    if (profile.common)
+      profile.sourceIds = {
+        operation: 'replace',
+        values: [
+          ...resolved.value.sourceIds,
+          ...(defaultId ? [defaultId] : []),
+          id,
+        ],
+      };
     changedSourceId = id;
     changedCatalog = [];
   } else if (payload.action === 'delete-source') {
@@ -1262,6 +1326,7 @@ export async function editWorkspace(
       (item) => item.id === payload.sourceId,
     );
     if (!source) throw new UserActionError('找不到来源');
+    guardSourceDeletion(document.sources, source);
     const references = document.profiles.filter((other) => {
       const resolution = resolveProfile(
         other.id,

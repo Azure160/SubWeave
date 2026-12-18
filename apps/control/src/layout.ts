@@ -263,5 +263,109 @@ body.connected{background:#f4f7f7;color:#172f37;--sw-focus:#00796d;--sw-bg:#f4f7
   #workspace .desk-tools label select{flex:1}
   #workspace .desk-tools :is(a,button){justify-content:center;padding-inline:6px}
 }
+#workspace #sources-view .source-tile{border:1px solid #cddfdd;border-radius:14px;background:#f8fbfb;box-shadow:none;margin:20px 0 0}
+#workspace #sources-view .source-tile:has(+ .node-row){border-bottom-left-radius:0;border-bottom-right-radius:0}
+#workspace #sources-view .source-tile>div:nth-child(4),.empty-group{grid-column:1/-1}
+#workspace #sources-view .node-row{background:white;border-radius:0;margin:0;border-top:0;padding:14px 18px}
+#workspace #sources-view .node-row.node-duplicate{background:#fffcf5}
+#workspace #sources-view .node-row:has(.node-pick:checked){background:#ecf8f5}
+#workspace #sources-view .node-row:not(:has(+ .node-row)){border-radius:0 0 14px 14px}
+#workspace #sources-view .node-row>.mini-actions button{font-size:13px;min-height:34px;padding:6px 10px}
+#workspace #sources-view .node-row>.mini-actions{gap:8px}
+#workspace #sources-view .node-row h3{font-size:15px}
+#workspace #sources-view form.node-metadata{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;gap:12px;align-items:end}
+#workspace #sources-view form.node-metadata>*{margin:0;min-width:0}
+#workspace #sources-view form.node-metadata input{margin-bottom:0}
+@media(max-width:900px){
+  #workspace #sources-view form.node-metadata{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #workspace #sources-view form.node-metadata label{grid-column:1/-1}
+}
+#workspace #sources-view .node-row p{margin:3px 0}
+#workspace .empty-group{margin:14px 0 0;border-top:1px dashed var(--sw-border);padding-top:12px}
+#workspace #nodes-view .filter-bar{margin-bottom:0}
+#workspace #nodes-view .node-create,#workspace #nodes-view .node-import{background:#f5f9f9;border-color:var(--sw-border)}
+@media(min-width:1130px){
+  #workspace #sources-view .node-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 16px}
+  #workspace #sources-view .node-row>*{grid-column:1;min-width:0}
+  #workspace #sources-view .node-row>.node-pick{grid-area:1/1;align-self:start}
+  #workspace #sources-view .node-row>h3{grid-area:1/1;margin:0 0 0 27px}
+  #workspace #sources-view .node-row>.mini-actions{grid-area:1/2/3/3;margin:0}
+  #workspace #sources-view .node-row>.badge{justify-self:start}
+  #workspace #sources-view .node-row>div:not(.mini-actions){grid-column:1/-1}
+}
+@media(max-width:700px){
+  #workspace #sources-view .node-row{padding:12px}
+  #workspace #sources-view .node-row>.mini-actions button{padding:7px 9px;min-height:38px}
+  #workspace #sources-view .source-actions button{font-size:13px}
+}
+#workspace #nodes-view .node-tools{display:flex;gap:9px}
+#workspace #nodes-view .node-tools button{margin:0}
+#workspace #nodes-view .filter-bar label{min-width:0}
+#workspace #nodes-view .filter-bar :is(input,select){min-width:0}
+#workspace #nodes-view .node-create form>button,#workspace #nodes-view .node-import form>button,#workspace #nodes-view form.inline-panel>button{margin:12px 8px 0 0}
+#workspace #sources-view .source-stats .source-usage{margin-top:4px}
+#workspace #sources-view .node-row .mini-actions button.danger{color:#a1382e}
+@media(max-width:700px){
+  #workspace #nodes-view .node-tools{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px;margin-top:10px}
+  #workspace #nodes-view .node-tools button{font-size:13px;padding:7px 5px}
+  #workspace #nodes-view .filter-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto;gap:7px;margin:12px 0 0;padding-top:12px}
+  #workspace #nodes-view .filter-bar label{display:block;font-size:0}
+  #workspace #nodes-view .filter-bar :is(input,select,button){font-size:13px;padding:7px;min-height:40px;height:40px;margin:0}
+  #workspace #nodes-view article>h2{margin-bottom:6px}
+  #workspace #nodes-view article>p.hint{display:none}
+  #workspace #sources-view .source-tile{margin-top:12px}
+  #workspace #sources-view .source-actions button{padding:6px 8px}
+  #workspace #sources-view .node-row>.mini-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #workspace #sources-view .node-row>.mini-actions button{font-size:13px}
+  #workspace #sources-view .node-row>.mini-actions button:nth-child(3):last-child{grid-column:1/-1}
+}
+#workspace .node-selection,#workspace .batch-summary,#workspace .batch-buttons:not([hidden]),#workspace .node-batch form{display:flex;align-items:center;gap:9px}
+#workspace .node-selection{justify-content:space-between;flex-wrap:wrap;margin:18px 2px -5px;color:var(--sw-muted)}
+#workspace .node-selection label{display:flex;gap:8px;align-items:center;font-size:13px;margin:0}
+#workspace .node-selection small{font-size:13px}
+#workspace [data-pick-group],#workspace .node-selection input{width:17px;height:17px;margin:0;flex:none;cursor:pointer}
+#workspace .group-create{grid-column:1/-1;background:#fff;margin:16px 0 0}
+#workspace .source-tile:has(.group-create)>.empty-group{display:none}
+#workspace .group-create h4{font-size:15px;overflow-wrap:anywhere;margin:0 0 12px}
+#workspace .group-create form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+#workspace .group-create form>div{grid-column:1/-1}
+#workspace .group-create form>div:not(.node-options){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+#workspace .group-create form>label:last-of-type{grid-column:1/-1}
+#workspace .group-create form label{min-width:0;margin:0;overflow-wrap:anywhere}
+#workspace .group-create form :is(input,select,textarea):not([type=checkbox]){display:block;width:100%;min-width:0;margin:5px 0 0}
+#workspace .group-create form>button{margin:0;min-height:40px}
+#workspace .group-create form .node-options{margin:0}
+#workspace .node-batch:not([hidden]){
+ position:fixed;z-index:18;inset-inline:calc(clamp(196px,19vw,240px) + 12px) 12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));
+ width:fit-content;max-width:calc(100vw - clamp(196px,19vw,240px) - 24px);margin-inline:auto;
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 18px;
+ padding:12px 16px;background:#fff;border:1px solid #b6d7d1;border-radius:16px;box-shadow:0 6px 30px #113d4430,0 1px 3px #113d441a
+}
+#workspace .node-batch .batch-summary{justify-content:space-between;gap:12px}
+#workspace .node-batch strong{font-size:14px;color:#006c60}
+#workspace .node-batch .batch-summary button{border:none;color:#536c74;background:transparent;padding-inline:4px}
+#workspace .node-batch button{margin:0;min-height:36px;font-size:13px;padding:7px 12px}
+#workspace .node-batch .batch-restriction{flex-basis:100%;text-align:center;color:#765722}
+#workspace .node-batch form{align-items:flex-end;margin:0;min-width:0}
+#workspace .node-batch label{margin:0;font-size:13px;min-width:0}
+#workspace .node-batch form input{min-width:0;display:block;width:100%;margin:4px 0 0}
+#workspace #nodes-view:has(.node-batch:not([hidden])){padding-bottom:190px}
+#workspace #nodes-view:has(.node-batch:not([hidden])) .node-row{scroll-margin-bottom:160px}
+@media(max-width:970px){
+  #workspace .node-batch .batch-summary{width:100%}
+  #workspace .node-batch:not([hidden]){gap:6px;padding:10px 14px}
+}
+@media(max-width:700px){
+  #workspace .node-batch:not([hidden]){inset-inline:10px;max-width:none;width:auto;padding:8px 10px 12px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #workspace .node-batch .batch-buttons:not([hidden]){width:100%;display:grid;grid-template-columns:1fr 1fr 1.25fr 1.25fr 1fr;gap:8px}
+  #workspace .node-batch .batch-buttons button{padding:7px 1px;min-height:40px}
+  #workspace .node-batch form{display:grid;width:100%;grid-template-columns:1fr 1fr;gap:8px}
+  #workspace .node-batch form label{grid-column:1/-1}
+  #workspace .node-selection small{font-size:12px}
+}
+@media(max-width:480px){
+  #workspace .group-create form>label{grid-column:1/-1}
+  #workspace #nodes-view .node-tools button{padding-inline:2px}
+}
 @media(prefers-reduced-motion:reduce){#workspace .output-card,.node-row,.desk-list a{transition:none}}
 `;

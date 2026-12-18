@@ -199,8 +199,11 @@ describe('official MCP client management workflow', () => {
       ) as ProjectDocument;
       const originalId = document.profiles.find((p) => !p.common)!.id;
       const firstId = nodeCatalog(fixture, 'base-nodes')[0]!.id;
+      await edit({ action: 'create-local-source', name: '手动维护组' });
+      const personal = document.sources.find((s) => s.name === '手动维护组')!;
       await edit({
         action: 'add-personal-nodes',
+        sourceId: personal.id,
         proxy: {
           name: 'manual',
           type: 'ss',
@@ -210,12 +213,9 @@ describe('official MCP client management workflow', () => {
           password: 'fixture-only',
         },
       });
-      const personal = document.sources.find(
-        (source) => source.type === 'inline' && source.managed === 'personal',
-      )!;
-      if (personal.type !== 'inline')
-        throw new Error('missing personal source');
-      const manualId = nodeCatalog(personal.content, personal.id)[0]!.id;
+      const updated = document.sources.find((s) => s.id === personal.id)!;
+      if (updated.type !== 'inline') throw new Error('missing personal source');
+      const manualId = nodeCatalog(updated.content, personal.id)[0]!.id;
       await edit({
         action: 'inspect-node',
         sourceId: personal.id,

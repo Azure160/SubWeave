@@ -7,7 +7,7 @@ publicationId: unpublished
 defaultProfile: common
 commonProfileId: common
 sources:
-  - { id: owned, name: 手动添加, priority: 100, type: inline, managed: personal, content: 'proxies: []' }
+  - { id: owned, name: 本地维护, priority: 100, type: inline, managed: personal, content: 'proxies: []' }
 profiles:
   - id: common
     name: 通用配置

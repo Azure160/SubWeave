@@ -15,7 +15,11 @@ import {
   type ProjectSource,
 } from '@subweave/project';
 import { stringify } from 'yaml';
-import { editWorkspace } from './workspace-edit.js';
+import {
+  defaultLocalSource,
+  editWorkspace,
+  guardSourceDeletion,
+} from './workspace-edit.js';
 import { UserActionError } from './input-error.js';
 import { prepareCompositionImport } from './composition-import.js';
 import { detachSource } from './source-delete.js';
@@ -227,6 +231,14 @@ export async function editComposition(
   const profile = document.profiles.find((item) => item.id === profileId);
   if (!profile || (scope && profile.common))
     throw new UserActionError('订阅不存在。');
+  if (
+    ['source-order', 'create-local-source', 'add-personal-nodes'].includes(
+      action,
+    )
+  ) {
+    const local = defaultLocalSource(document.sources);
+    if (local?.type === 'inline') local.managed = 'personal';
+  }
   const selected = resolveCompositionProfile(document, profileId);
   if (scope) {
     // Record the provenance of legacy private groups before detaching them.
@@ -589,6 +601,7 @@ export async function editComposition(
       throw new UserActionError(
         '无法安全读取来源的节点身份，未删除；请检查挂载文件或最后可用快照。',
       );
+    guardSourceDeletion(document.sources, source);
     detachSource(document, source, content);
     report = {
       message:

@@ -938,11 +938,12 @@ export function createControlServer(options: ControlServerOptions): Server {
               document,
               payload,
               async (address) => {
-                // Deleting a broken subscription must not require the upstream
-                // to recover. Use its verified local snapshot for identity cleanup.
+                // Inspect the same snapshot as the list, even if the upstream is offline.
+                // Explicit source refresh still fetches the upstream.
                 if (
-                  payload.action === 'delete-source' &&
-                  payload.detach === true
+                  payload.action === 'inspect-node' ||
+                  (payload.action === 'delete-source' &&
+                    payload.detach === true)
                 ) {
                   const source = document.sources.find(
                     (item) =>

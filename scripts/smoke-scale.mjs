@@ -110,13 +110,11 @@ try {
     await search.fill('n999.example.com');
     await search.press('Tab');
     assert.equal(await page.locator('.node-row').count(), 1);
-    await page.getByText('名称与策略覆盖', { exact: true }).click();
+    await page.getByText('名称与标签', { exact: true }).click();
     await page
       .getByLabel('自定义名称（留空恢复来源默认名）', { exact: true })
       .fill('容量别名');
-    await page
-      .getByRole('button', { name: '保存节点别名', exact: true })
-      .click();
+    await page.getByRole('button', { name: '保存修改', exact: true }).click();
     await ready();
   });
   await step('workspacePanelsMs', async () => {

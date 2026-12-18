@@ -81,6 +81,12 @@ page.on('dialog', (dialog) => {
 });
 const ready = () =>
   page.waitForFunction(() => !document.querySelector('#reload')?.disabled);
+async function readDraft() {
+  const response = await fetch(origin + '/api/composition', {
+    headers: { authorization: 'Bearer ' + adminToken },
+  });
+  return JSON.parse((await response.json()).documentJson);
+}
 const fixture = `mixed-port: 7890
 dns: { enable: true, nameserver: [1.1.1.1] }
 proxies:
@@ -99,7 +105,7 @@ try {
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.locator('#workspace').waitFor({ state: 'visible' });
   await ready();
-  assert.equal(await page.locator('#main-navigation > a').count(), 9);
+  assert.equal(await page.locator('#main-navigation > a').count(), 8);
   await page.getByRole('button', { name: '导入内容', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('导入名称', { exact: true }).fill('原配置');
@@ -265,7 +271,12 @@ try {
     fullPage: true,
   });
   await page.getByRole('link', { name: '节点库', exact: true }).click();
+  const beforeAddition = await readDraft();
   await page.getByRole('button', { name: '新增节点', exact: true }).click();
+  assert.doesNotMatch(
+    await page.locator('#nodes-view').textContent(),
+    /策略组|策略覆盖/,
+  );
   const node = page.locator('.node-create');
   await node.getByLabel('节点名称', { exact: true }).fill('手动-HY2');
   await node.getByLabel('协议', { exact: true }).selectOption('hysteria2');
@@ -274,14 +285,35 @@ try {
   await node.getByRole('button', { name: '保存节点', exact: true }).click();
   await ready();
   assert.ok((await page.locator('.node-row').count()) >= 4);
-  await page.getByText('批量管理节点', { exact: true }).click();
+  const manual = page
+    .locator('.node-row')
+    .filter({ hasText: 'manual.example.com' });
+  await manual.getByRole('button', { name: '名称与标签', exact: true }).click();
+  assert.equal(await manual.locator('form').count(), 1);
+  assert.equal(await manual.locator('button[type=submit]').count(), 1);
+  assert.equal(await manual.locator('select').count(), 0);
+  await manual.getByLabel('自定义名称（留空恢复来源默认名）').fill('新线路');
+  await manual.getByLabel('标签（逗号分隔）').fill('备用, 测试');
+  await manual.getByRole('button', { name: '保存修改' }).click();
+  await ready();
+  await manual.getByRole('heading', { name: '新线路', exact: true }).waitFor();
+  await manual.getByText('备用', { exact: true }).waitFor();
+  const afterMetadata = await readDraft();
+  assert.deepEqual(afterMetadata.policyGroups, beforeAddition.policyGroups);
+  assert.deepEqual(
+    afterMetadata.assignmentRules,
+    beforeAddition.assignmentRules,
+  );
+  assert.equal(await page.locator('.node-batch').isVisible(), false);
   await page.getByLabel('选择节点：Owned-A', { exact: true }).check();
   await page.getByLabel('选择节点：Owned-B', { exact: true }).check();
-  await page.getByLabel('批量操作', { exact: true }).selectOption('tags');
+  const batch = page.locator('.node-batch');
+  await batch.getByText('已选 2 个节点', { exact: true }).waitFor();
+  await batch.getByRole('button', { name: '改标签' }).click();
   await page
-    .getByLabel('前缀 / 标签（标签以逗号分隔）', { exact: true })
+    .getByLabel('标签（逗号分隔，留空清除）', { exact: true })
     .fill('批量测试, 共用');
-  await page.getByRole('button', { name: '执行批量操作', exact: true }).click();
+  await batch.getByRole('button', { name: '保存标签', exact: true }).click();
   await ready();
   assert.equal(
     await page
@@ -303,7 +335,7 @@ try {
     .map((source) => source.id);
   await page
     .getByRole('navigation')
-    .getByRole('link', { name: '来源与用量', exact: true })
+    .getByRole('link', { name: '节点库', exact: true })
     .click();
   const sourceCards = page.locator('#sources-view [data-source-card]');
   await sourceCards.nth(1).waitFor();
@@ -383,9 +415,31 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth + 2,
     ),
   );
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: '策略组', exact: true })
+    .click();
+  const policies = page.locator('#policies-view');
+  for (const name of ['工作', '影音']) {
+    await policies
+      .getByRole('button', { name: '新建策略组', exact: true })
+      .click();
+    await policies.getByLabel('策略组名称', { exact: true }).fill(name);
+    await policies.getByLabel('新线路', { exact: true }).check();
+    await policies.getByRole('button', { name: '保存策略组' }).click();
+    await ready();
+    await policies.getByRole('heading', { name, exact: true }).waitFor();
+  }
+  const savedGroups = (await readDraft()).policyGroups.filter((g) =>
+    ['工作', '影音'].includes(g.name),
+  );
+  assert.equal(savedGroups.length, 2);
+  assert.equal(savedGroups[0].nodeIds.length, 1);
+  assert.deepEqual(savedGroups[0].nodeIds, savedGroups[1].nodeIds);
   assert.deepEqual(errors, []);
   console.log(
-    'V3 浏览器主流程通过：完整导入、双输出隔离、例外完整编辑与 DNS 差异、真实链接、手动节点、批量标签、来源拖动、未保存保护、动态范围、窄屏。',
+    'V3 浏览器主流程通过：完整导入、双输出隔离、例外完整编辑与 DNS 差异、真实链接、手动节点、名称与标签、多策略组成员、批量标签、来源拖动、未保存保护、动态范围、窄屏。',
   );
 } catch (error) {
   await page
