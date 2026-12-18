@@ -69,16 +69,22 @@ export function createNodePage(ui) {
     for (const f of [name, server, port]) f.control.required = true;
     port.control.min = '1';
     port.control.max = '65535';
-    const settings = el('details');
-    settings.append(
-      el('summary', '其他协议选项（JSON，可保留原有 TLS、传输等设置）'),
-    );
+    const settings = el('div', undefined, 'node-options');
+    const more = el('button', '高级连接选项', 'secondary');
+    more.type = 'button';
+    more.setAttribute('aria-expanded', 'false');
+    more.onclick = () => {
+      advanced.wrap.hidden = !advanced.wrap.hidden;
+      more.setAttribute('aria-expanded', String(!advanced.wrap.hidden));
+    };
+    settings.append(more);
     const values = Object.fromEntries(
       Object.entries(proxy ?? {}).filter(
         ([key]) => !['name', 'type', 'server', 'port'].includes(key),
       ),
     );
     const advanced = area('其他连接选项', '{}', 7);
+    advanced.wrap.hidden = true;
     settings.append(advanced.wrap);
     let controls = [];
     const draw = (config) => {
@@ -238,7 +244,7 @@ export function createNodePage(ui) {
       host,
       '节点管理',
       ctx.composition
-        ? '这里管理通用配置的节点。输出订阅各自选择范围，添加节点不会直接更新在线链接。'
+        ? '管理可用节点。每份订阅独立选择发布范围。'
         : '统一管理所有节点。来源用于追溯；是否输出由当前订阅版本决定。外部节点只读，可复制到我的节点。',
     );
     const create = el('details');
@@ -338,8 +344,17 @@ export function createNodePage(ui) {
         );
       }),
     );
-    const batch = el('details');
-    batch.append(el('summary', '批量管理节点'));
+    const batch = el('div', undefined, 'inline-panel');
+    const manage = el('button', '批量管理节点', 'secondary');
+    manage.type = 'button';
+    manage.setAttribute('aria-expanded', 'false');
+    batch.hidden = true;
+    manage.onclick = () => {
+      batch.hidden = !batch.hidden;
+      manage.setAttribute('aria-expanded', String(!batch.hidden));
+      if (!batch.hidden) operation.control.focus();
+    };
+    if (ctx.composition) creationBar.append(manage);
     const batchForm = el('form'),
       operation = select('批量操作', [
         ['disable', '停用所选节点'],
@@ -387,7 +402,12 @@ export function createNodePage(ui) {
         })),
       });
     });
+    batchForm.lastElementChild.addEventListener('click', () => {
+      batch.hidden = true;
+      manage.setAttribute('aria-expanded', 'false');
+    });
     batch.append(batchForm);
+    list.className = 'node-list';
     if (ctx.composition) a.append(filters, batch, list);
     else a.append(filters, list);
     function draw(incremental = false) {
@@ -473,7 +493,12 @@ export function createNodePage(ui) {
             else picked.delete(source.id + ':' + node.id);
             count.textContent = '已选择 ' + picked.size + ' 个节点';
           };
-          row.append(c.wrap);
+          c.control.setAttribute(
+            'aria-label',
+            '选择节点：' + (source.nodeNames?.[node.id] ?? node.name),
+          );
+          c.control.className = 'node-pick';
+          row.append(c.control);
         }
         const r = resolve(),
           selection = r.nodeSelection;
@@ -567,11 +592,16 @@ export function createNodePage(ui) {
             ),
           );
         const edit = el('div');
-        const overrides = el('details');
-        overrides.append(el('summary', '名称与策略覆盖'));
+        const overrides = el('div', undefined, 'inline-panel');
+        overrides.hidden = true;
+        const toggle = el('button', '名称与策略覆盖', 'secondary');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-expanded', 'false');
         let shown = false;
-        overrides.ontoggle = () => {
-          if (!overrides.open || shown) return;
+        toggle.onclick = () => {
+          overrides.hidden = !overrides.hidden;
+          toggle.setAttribute('aria-expanded', String(!overrides.hidden));
+          if (overrides.hidden || shown) return;
           shown = true;
           const naming = el('form'),
             name = input(
@@ -637,7 +667,10 @@ export function createNodePage(ui) {
           button(
             source.type === 'inline' ? '查看 / 编辑' : '查看 / 复制为本地',
             async () => {
-              if (edit.children.length) return;
+              if (edit.children.length) {
+                edit.hidden = !edit.hidden;
+                return;
+              }
               const detail = await inspectNode(
                 'inspect-node',
                 source.id,
@@ -679,12 +712,14 @@ export function createNodePage(ui) {
               });
             }),
           );
-        const configure = el(
-          'a',
-          ctx.composition ? '查看输出订阅' : '调整当前版本输出范围',
-        );
-        configure.href = ctx.composition ? '#subscriptions' : '#versions';
-        actions.append(configure);
+        actions.prepend(toggle);
+        if (!ctx.composition) {
+          const configure = el('a', '调整当前版本输出范围');
+          configure.href = '#versions';
+          actions.append(configure);
+        }
+        row.prepend(row.querySelector('h3'));
+        if (ctx.composition) row.prepend(row.querySelector('.node-pick'));
         row.append(actions, overrides, edit);
         row.dataset.liveKey = source.id + ':' + node.id;
         row._liveVersion = JSON.stringify([
@@ -725,7 +760,21 @@ export function createNodePage(ui) {
       selectSource.control.value = currentNodeSource;
       draw(true);
     };
+    let queryTimer;
+    search.control.oninput = () => {
+      clearTimeout(queryTimer);
+      queryTimer = setTimeout(() => {
+        if (
+          search.control.isConnected &&
+          search.control.value !== nodeSearch &&
+          !pendingForms.size
+        )
+          search.control.onchange();
+      }, 180);
+    };
     search.control.onchange = () => {
+      clearTimeout(queryTimer);
+      if (search.control.value === nodeSearch) return;
       if (!canDiscard()) {
         search.control.value = nodeSearch;
         return;

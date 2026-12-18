@@ -250,17 +250,19 @@ try {
         .locator('.desk-list')
         .getByRole('link', { name: '分流规则', exact: true })
         .click();
+      await page.getByRole('button', { name: '新建例外规则' }).click();
       await page
-        .getByLabel('本订阅例外规则（每行一条）', { exact: true })
-        .fill('DOMAIN,only.example,本订阅出口');
+        .locator('.sw-editor')
+        .getByRole('button', { name: '文本', exact: true })
+        .click();
+      await page.locator('.cm-content').focus();
+      await page.keyboard.insertText('DOMAIN,only.example,本订阅出口');
       const saved = page.waitForResponse(
         (response) =>
           response.url().endsWith('/api/composition') &&
           response.request().method() === 'POST',
       );
-      await page
-        .getByRole('button', { name: '添加本订阅例外', exact: true })
-        .click();
+      await page.getByRole('button', { name: '保存草稿', exact: true }).click();
       assert.equal((await saved).status(), 200, '有效的本订阅策略名被拒绝');
       await ready();
       assert.ok(
@@ -481,12 +483,11 @@ try {
         rules: 'DOMAIN,only.example,DIRECT',
       });
       await login('rules');
-      await page
-        .getByText('添加 / 管理未启用的规则组', { exact: true })
-        .click();
+      await page.locator('#rules-view .wp-list').waitFor();
       assert.equal(
         await page
-          .getByRole('heading', { name: '本订阅例外', exact: true })
+          .locator('#rules-view')
+          .getByText('本订阅例外', { exact: true })
           .count(),
         0,
         '本订阅例外被当作通用规则素材展示',
@@ -508,12 +509,11 @@ try {
         section: 'routing',
       });
       await login('rules');
-      await page
-        .getByText('添加 / 管理未启用的规则组', { exact: true })
-        .click();
+      await page.locator('#rules-view .wp-list').waitFor();
       assert.equal(
         await page
-          .getByRole('heading', { name: '本订阅例外', exact: true })
+          .locator('#rules-view')
+          .getByText('本订阅例外', { exact: true })
           .count(),
         0,
         '恢复通用后遗留的私有例外污染了通用素材',

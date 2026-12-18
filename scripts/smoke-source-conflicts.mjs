@@ -52,6 +52,7 @@ await runtime.snapshots.put({
   requestedUrl: url,
   finalUrl: url,
   content: remote,
+  usage: { usedBytes: '1073741824', totalBytes: '4294967296' },
   contentHash: createHash('sha256').update(remote).digest('hex'),
 });
 runtime.snapshots.close();
@@ -94,7 +95,13 @@ try {
     const card = page
       .locator('#sources-view [data-source-card]')
       .filter({ hasText: '测试外部来源' });
-    await card.locator('summary').first().click();
+    await card.getByText('原始节点', { exact: true }).waitFor();
+    await card.getByText('1.00 GiB / 4.00 GiB').waitFor();
+    assert.equal(
+      await card.getByRole('progressbar').evaluate((bar) => bar.position),
+      0.25,
+    );
+    await card.getByRole('button', { name: '来源设置', exact: true }).click();
     await card.getByLabel('冲突处理', { exact: true }).selectOption(policy);
     const saved = page.waitForResponse(
       (response) =>
@@ -206,8 +213,9 @@ try {
     .locator('#sources-view [data-source-card]')
     .filter({ hasText: '测试外部来源' });
   await sourceCard.waitFor();
-  if (!(await sourceCard.evaluate((element) => element.open)))
-    await sourceCard.locator('summary').first().click();
+  await sourceCard
+    .getByRole('button', { name: '来源设置', exact: true })
+    .click();
   const deleted = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/composition') &&

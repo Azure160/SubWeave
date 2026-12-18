@@ -27,7 +27,7 @@ SUBWEAVE_CADDYFILE=./deploy/Caddyfile.split
 
 ## 备份与升级
 
-在“设置 → 运行与备份”创建并下载完整加密备份。单独保管恢复密钥，并另存 `.env`、部署参数和当前版本：
+在「系统管理」的「任务与备份」中创建并下载完整加密备份。单独保管恢复密钥，并另存 `.env`、部署参数和当前版本：
 
 ```bash
 docker compose exec subweave node control/dist/all-main.js backup-key
@@ -48,7 +48,9 @@ docker compose -f compose.ghcr.yaml -f compose.https.yaml up -d --wait
 
 需要固定版本时，在 `.env` 中设置 `SUBWEAVE_IMAGE=ghcr.io/azure160/subweave@sha256:实际摘要`，摘要取自成功发布的 Actions 任务摘要。升级时先修改该值，回滚时恢复旧摘要。
 
-维护者可在 [Actions → CI](https://github.com/Azure160/SubWeave/actions/workflows/ci.yml) 选择 **Run workflow → main** 重新构建并发布。普通分支和 PR 只检查，不发布。推送到 main 时仅修改文档会跳过镜像发布；推送 `v*` 标签会发布对应版本并更新 `latest`。
+维护者可在 [Actions → CI](https://github.com/Azure160/SubWeave/actions/workflows/ci.yml) 选择 **Run workflow → main** 重新构建开发镜像。普通分支和 PR 只检查，主分支仅修改文档时跳过镜像发布。
+
+发布正式版时，在已验收的提交上推送形如 `v1.2.3` 的版本标签，也支持大写 `V`。工作流会构建版本镜像、更新 `latest` 并按摘要验证。验证通过后自动创建 [GitHub Release](https://github.com/Azure160/SubWeave/releases)，附上镜像摘要和变更记录。若要补充版本说明，请在打标签前提交 `docs/releases/<标签>.md`，文件名大小写与标签一致。
 
 ## 恢复到新目录
 
