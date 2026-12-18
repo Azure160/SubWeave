@@ -1,3 +1,4 @@
+import { validClientProvider, type ClientProvider } from './client-provider.js';
 import type {
   AssignedNode,
   AssignmentRule,
@@ -53,6 +54,7 @@ export interface TrafficRuleGroup {
   readonly rules: readonly MihomoTrafficRule[];
   readonly sourceIds: readonly string[];
   readonly onlineSourceId?: string;
+  readonly clientProvider?: ClientProvider;
 }
 
 export interface CompilationExplain {
@@ -144,7 +146,7 @@ export function compileProject(
       diagnostic(
         'COMPILATION_UNFROZEN_RULE_PROVIDER',
         'error',
-        '通用配置模式不允许直接输出 rule-providers。请在规则页添加在线规则来源，由服务端展开并检查后发布。',
+        '通用配置模式不允许直接输出 rule-providers。请在规则页添加在线规则来源，选择服务端或客户端同步。',
       ),
     ]);
   if (selection && profile.value.settings['proxy-providers'])
@@ -313,14 +315,62 @@ export function compileProject(
   const standaloneRules = trafficRuleSources
     .filter((source) => !attachedSources.has(source.id))
     .flatMap(({ rules }) => rules);
-  const segments = orderedGroups.map((group) => ({
-    group,
-    rules: [
-      ...group.rules,
-      ...group.sourceIds.flatMap((id) => sourceMap.get(id)?.rules ?? []),
-    ],
-  }));
-  const firstOnline = segments.findIndex(({ group }) => group.onlineSourceId);
+  const providers: Record<string, unknown> = {};
+  const generated = new Set<MihomoTrafficRule>();
+  const segments = orderedGroups.map((group) => {
+    const p = group.clientProvider;
+    if (!p)
+      return {
+        group,
+        rules: [
+          ...group.rules,
+          ...group.sourceIds.flatMap((id) => sourceMap.get(id)?.rules ?? []),
+        ],
+      };
+    const key = 'sw-' + group.id;
+    if (
+      !validClientProvider(p) ||
+      group.origin !== 'template' ||
+      group.onlineSourceId ||
+      group.rules.length ||
+      group.sourceIds.length ||
+      profile.value.settings['rule-providers']
+    ) {
+      diagnostics.push(
+        diagnostic(
+          'INVALID_CLIENT_PROVIDER',
+          'error',
+          '客户端清单配置无效，或与已有规则来源冲突。',
+        ),
+      );
+      return { group, rules: [] };
+    }
+    providers[key] = {
+      type: 'http',
+      behavior: p.behavior,
+      format: p.format,
+      url: p.url,
+      interval: p.interval,
+      'size-limit': 16777216,
+    };
+    const rule: MihomoTrafficRule = {
+      id: key,
+      matcher: 'RULE-SET',
+      value: key,
+      ...(p.targetBuiltIn
+        ? { targetBuiltIn: p.targetBuiltIn }
+        : p.targetGroupId
+          ? { targetGroupId: p.targetGroupId }
+          : {}),
+    };
+    generated.add(rule);
+    return { group, rules: [rule] };
+  });
+  const firstOnline = segments.findIndex(
+    ({ group }) => group.onlineSourceId ?? group.clientProvider,
+  );
+  if (diagnostics.some(({ severity }) => severity === 'error'))
+    return failure(diagnostics);
   const orderedTrafficRules = [...userRules];
   for (const [index, { rules }] of segments.entries()) {
     if (index === firstOnline)
@@ -331,10 +381,25 @@ export function compileProject(
     for (const rule of standaloneRules) orderedTrafficRules.push(rule);
   for (const rule of finalRules) orderedTrafficRules.push(rule);
 
+  if (
+    generated.size &&
+    orderedTrafficRules.some(
+      (rule) => rule.matcher === 'RULE-SET' && !generated.has(rule),
+    )
+  )
+    return failure([
+      ...diagnostics,
+      diagnostic(
+        'UNMANAGED_RULE_SET',
+        'error',
+        '禁止手写 RULE-SET 引用受控清单，请通过在线规则组指定出口。',
+      ),
+    ]);
+
   if (firstOnline !== -1) {
     const onlineRules = new Set(
       segments
-        .filter(({ group }) => group.onlineSourceId)
+        .filter(({ group }) => group.onlineSourceId ?? group.clientProvider)
         .flatMap(({ rules }) => rules),
     );
     const seen = new Map<
@@ -504,7 +569,9 @@ export function compileProject(
     outputNames,
     groups: groupsWithAssignments,
     rules: orderedTrafficRules,
-    settings: profile.value.settings,
+    settings: Object.keys(providers).length
+      ? { ...profile.value.settings, 'rule-providers': providers }
+      : profile.value.settings,
   };
   const rendered = renderMihomo(renderInput);
   diagnostics.push(...rendered.diagnostics);
@@ -523,6 +590,7 @@ export function compileProject(
           origin: group.origin,
           count:
             group.rules.length +
+            (group.clientProvider ? 1 : 0) +
             group.sourceIds.reduce(
               (sum, id) =>
                 sum +

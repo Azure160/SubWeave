@@ -40,6 +40,7 @@ for (const path of [
   '/app.css',
   '/names.js',
   '/rules.js',
+  '/rule-import.js',
   '/code-editor.js',
   '/editors.css',
 ])

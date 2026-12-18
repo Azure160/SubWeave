@@ -742,9 +742,10 @@ export function mountWorkspace(ctx) {
     host.append(f);
   }
   function onlineRuleForm(host, group) {
-    const source = doc().trafficRuleSources.find(
-      (s) => s.id === group?.onlineSourceId,
-    );
+    const provider = group?.clientProvider;
+    const source =
+      provider ??
+      doc().trafficRuleSources.find((s) => s.id === group?.onlineSourceId);
     const f = el('form'),
       name = input('规则组名称', group?.name ?? '公开规则'),
       url = input('公开规则 URL', source?.url ?? '', 'url'),
@@ -761,7 +762,7 @@ export function mountWorkspace(ctx) {
           ['cidr', '文本 IP / CIDR 列表'],
           ['mihomo-classical', '文本经典规则列表'],
         ],
-        source?.format ?? 'clash-config',
+        provider ? 'clash-config' : (source?.format ?? 'clash-config'),
       ),
       target = select(
         '统一映射到本地出口',
@@ -771,10 +772,15 @@ export function mountWorkspace(ctx) {
       mode = select(
         '更新方式',
         [
-          ['auto', '随已发布版本自动刷新'],
-          ['review', '预览并手动确认更新（固定快照）'],
+          ['auto', '服务端同步 · 自动刷新'],
+          ['review', '服务端同步 · 手动确认（固定快照）'],
+          ['client', '客户端同步 · Mihomo 直接下载'],
         ],
-        group && !group.sourceIds.length ? 'review' : 'auto',
+        provider
+          ? 'client'
+          : group && !group.sourceIds.length
+            ? 'review'
+            : 'auto',
       ),
       selections = el('div'),
       result = el('div');
@@ -798,33 +804,84 @@ export function mountWorkspace(ctx) {
       selections.replaceChildren();
       forget();
     };
-    url.control.addEventListener('input', reset);
+    const client = () => mode.control.value === 'client';
+    const behavior = select(
+      '清单类型',
+      [
+        ['domain', '域名 (domain)'],
+        ['ipcidr', '网段 (ipcidr)'],
+        ['classical', '经典规则 (classical)'],
+      ],
+      provider?.behavior ?? 'domain',
+    );
+    const encoding = select(
+      '清单格式',
+      [
+        ['yaml', 'YAML payload'],
+        ['text', '纯文本'],
+        ['mrs', 'MRS 二进制'],
+      ],
+      provider?.format ?? 'yaml',
+    );
+    const interval = input(
+      '更新周期（秒）',
+      String(provider?.interval ?? 86400),
+      'number',
+    );
+    interval.control.min = '300';
+    interval.control.max = '2592000';
+    const consent = check('我确认此 URL 可以公开下发给所有接收者', false);
+    const local = el('div'),
+      remote = el('div');
+    note(
+      local,
+      '只使用可信的公开 HTTPS 清单，不含凭据、端口或查询参数。接收者会看到完整地址，客户端会直接访问上游并暴露其 IP。服务端不读取、不检查清单内容。MRS 仅支持域名和网段。',
+      true,
+    );
+    local.append(behavior.wrap, encoding.wrap, interval.wrap, consent.wrap);
+    remote.append(format.wrap, selections, result);
+    function showMode() {
+      local.hidden = !client();
+      remote.hidden = client();
+      interval.control.disabled = !client();
+      consent.control.checked = false;
+    }
+    let wasClient = client();
+    mode.control.onchange = () => {
+      if (wasClient !== client()) {
+        if (client()) url.control.value = provider?.url ?? '';
+        reset();
+      }
+      wasClient = client();
+      showMode();
+    };
+    showMode();
+    url.control.addEventListener('input', () => {
+      reset();
+      consent.control.checked = false;
+    });
     format.control.addEventListener('change', reset);
     target.control.addEventListener('change', forget);
-    f.append(
-      name.wrap,
-      url.wrap,
-      format.wrap,
-      target.wrap,
-      mode.wrap,
-      selections,
-      result,
-    );
-    f.append(button('重选上游分类', reset));
-    f.append(
+    f.append(name.wrap, mode.wrap, url.wrap, target.wrap, local, remote);
+    remote.append(button('重选上游分类', reset));
+    remote.append(
       button('读取并预览规则', async () => {
+        if (client()) return;
         forget();
         const requested = options();
         const { data } = await ctx.api('/api/workspace/transform', {
           method: 'POST',
           body: JSON.stringify({
             action: 'inspect-online-rules',
+            mode: mode.control.value,
             ...(ctx.composition ? {} : { content: ctx.getContent() }),
             profileId: profile(),
             ...requested,
             ...(group ? { id: group.id } : {}),
           }),
         });
+        if (client() || JSON.stringify(options()) !== JSON.stringify(requested))
+          return;
         const preview = data.preview;
         categories = preview.categories;
         selections.replaceChildren();
@@ -905,6 +962,27 @@ export function mountWorkspace(ctx) {
       f,
       group ? '确认更新此版本的在线规则' : '加入当前版本的路由',
       async () => {
+        if (client()) {
+          if (!consent.control.checked)
+            throw new Error('请确认此地址可公开下发');
+          if (
+            behavior.control.value === 'classical' &&
+            encoding.control.value === 'mrs'
+          )
+            throw new Error('MRS 仅支持 domain 和 ipcidr');
+          await command('save-online-rules', {
+            ...(group ? { id: group.id } : {}),
+            name: name.control.value,
+            url: url.control.value,
+            target: target.control.value,
+            mode: 'client',
+            behavior: behavior.control.value,
+            format: encoding.control.value,
+            interval: interval.control.valueAsNumber,
+            confirmPublicUrl: true,
+          });
+          return;
+        }
         if (!digest || inspected !== JSON.stringify(options()))
           throw new Error('请先读取并预览当前规则选择');
         await command('save-online-rules', {
@@ -1045,7 +1123,7 @@ export function mountWorkspace(ctx) {
           )),
     ];
     const editable = listedGroups.filter(
-      (g) => !g.onlineSourceId && !g.sourceIds.length,
+      (g) => !g.clientProvider && !g.onlineSourceId && !g.sourceIds.length,
     );
     if (ordered.length > 1 && ctx.openOrder) {
       const orderButton = button('调整组顺序', () =>
@@ -1086,9 +1164,14 @@ export function mountWorkspace(ctx) {
         ),
         el(
           'span',
-          group.sourceIds.length
-            ? '动态更新'
-            : (group.ruleCount ?? group.rules.length) +
+          group.clientProvider
+            ? '客户端同步 · ' +
+                group.clientProvider.behavior +
+                ' / ' +
+                group.clientProvider.format
+            : group.sourceIds.length
+              ? '动态更新'
+              : (group.ruleCount ?? group.rules.length) +
                 (group.onlineSourceId ? ' 条 · 固定快照' : ' 条'),
           'badge',
         ),
@@ -1140,7 +1223,9 @@ export function mountWorkspace(ctx) {
           );
           if (
             doc().trafficRuleGroups.some(
-              (item) => item.onlineSourceId && range.includes(item.id),
+              (item) =>
+                (item.onlineSourceId || item.clientProvider) &&
+                range.includes(item.id),
             ) &&
             !confirm('重新排序可能使在线规则先于本地规则匹配。确定调整？')
           )
@@ -1173,7 +1258,7 @@ export function mountWorkspace(ctx) {
               if (!other) return;
               if (
                 delta === -1 &&
-                group.onlineSourceId &&
+                (group.onlineSourceId || group.clientProvider) &&
                 !confirm(
                   '提前在线规则后，它可能先于下面的本地规则匹配。确认上移？',
                 )
@@ -1187,9 +1272,17 @@ export function mountWorkspace(ctx) {
             }),
           );
       card.append(tools);
-      if (group.onlineSourceId && ordered.includes(group.id)) {
+      if (
+        (group.onlineSourceId || group.clientProvider) &&
+        ordered.includes(group.id)
+      ) {
         const d = el('details');
-        d.append(el('summary', '查看来源 / 预览更新'));
+        d.append(
+          el(
+            'summary',
+            group.clientProvider ? '编辑客户端清单' : '查看来源 / 预览更新',
+          ),
+        );
         let drawn = false;
         d.ontoggle = () => {
           if (d.open && !drawn) {
@@ -1198,7 +1291,11 @@ export function mountWorkspace(ctx) {
           }
         };
         card.append(d);
-      } else if (!group.sourceIds.length && !group.onlineSourceId) {
+      } else if (
+        !group.sourceIds.length &&
+        !group.clientProvider &&
+        !group.onlineSourceId
+      ) {
         if (ctx.openRules) {
           const edit = button('编辑规则', async () => {
             if (!group.rules) await ctx.loadRules(group);
@@ -1214,38 +1311,38 @@ export function mountWorkspace(ctx) {
           edit.className = '';
           tools.prepend(edit);
         }
-        const extra = el('details');
-        extra.append(el('summary', '导入 YAML / 拆分规则组'));
-        let loaded = false;
-        extra.ontoggle = async () => {
-          if (!extra.open || loaded) return;
-          if (!group.rules) await ctx.run(() => ctx.loadRules(group));
-          if (!group.rules) {
-            extra.open = false;
-            return;
-          }
-          if (!extra.isConnected || !extra.open || loaded) return;
-          loaded = true;
-          ruleForm(extra, group);
-          if (ordered.includes(group.id) && group.rules.length > 1) {
-            const split = el('form'),
-              after = input('在第几条规则后拆分', '', 'number'),
-              name = input('拆出规则组名称', group.name + ' · 后半段');
-            after.control.min = '1';
-            after.control.max = String(group.rules.length - 1);
-            after.control.required = true;
-            split.append(after.wrap, name.wrap);
-            submit(split, '拆成两个相邻规则组', () =>
-              command('split-rule-group', {
-                id: group.id,
-                after: Number(after.control.value),
-                name: name.control.value,
-              }),
-            );
-            extra.append(split);
-          }
-        };
-        card.append(extra);
+        if (!ctx.openRules) ruleForm(card, group);
+        const count = group.ruleCount ?? group.rules?.length ?? 0;
+        if (ordered.includes(group.id) && count > 1) {
+          const split = el('form'),
+            after = input('在第几条规则后拆分', '', 'number'),
+            name = input('拆出规则组名称', group.name + ' · 后半段');
+          after.control.min = '1';
+          after.control.max = String(count - 1);
+          after.control.required = true;
+          split.append(after.wrap, name.wrap);
+          submit(split, '拆成两个相邻规则组', () =>
+            command('split-rule-group', {
+              id: group.id,
+              after: Number(after.control.value),
+              name: name.control.value,
+            }),
+          );
+          const open = el('button', '拆分规则组', 'secondary');
+          open.type = 'button';
+          open.onclick = () => {
+            split.hidden = false;
+            open.hidden = true;
+            after.control.focus();
+          };
+          split.hidden = true;
+          split.lastElementChild.addEventListener('click', () => {
+            split.hidden = true;
+            open.hidden = false;
+          });
+          tools.append(open);
+          card.append(split);
+        }
       } else
         note(
           card,
@@ -1315,16 +1412,7 @@ export function mountWorkspace(ctx) {
           }),
         ),
       );
-    const addDetails = el('details');
-    addDetails.append(el('summary', '添加一组规则'));
-    let addDrawn = false;
-    addDetails.ontoggle = () => {
-      if (addDetails.open && !addDrawn) {
-        addDrawn = true;
-        ruleForm(addDetails);
-      }
-    };
-    add.append(addDetails);
+    else ruleForm(add);
   }
   function policyGroups() {
     const host = q('#policies-view');

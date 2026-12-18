@@ -33,6 +33,67 @@ async function edit(
 }
 
 describe('common configuration and output subscriptions', () => {
+  it('inherits a public list and detaches its settings in an independent routing plan', async () => {
+    const options = {
+      action: 'save-online-rules',
+      mode: 'client',
+      name: 'Domains',
+      url: 'https://rules.example.org/domains.txt',
+      format: 'text',
+      behavior: 'domain',
+      target: 'DIRECT',
+      confirmPublicUrl: true,
+    };
+    const original = (await edit(common(), options)).document;
+    const originalId = original.trafficRuleGroups.find(
+      (g) => g.clientProvider,
+    )!.id;
+    const shared = (
+      await edit(original, { ...options, id: originalId, name: 'Renamed' })
+    ).document;
+    expect(
+      shared.trafficRuleGroups.filter((g) => g.clientProvider),
+    ).toMatchObject([{ id: originalId, name: 'Renamed' }]);
+    const group = shared.trafficRuleGroups.find((g) => g.clientProvider)!;
+    expect(
+      resolveCompositionProfile(shared, 'full').trafficRuleGroupIds,
+    ).toContain(group.id);
+    const scope = { scope: 'subscription', profileId: 'full' };
+    const local = (
+      await edit(shared, { ...scope, action: 'customize-routing' })
+    ).document;
+    const copy = local.trafficRuleGroups.find(
+      (g) => g.clientProvider && g.id !== group.id,
+    )!;
+    const updated = (
+      await edit(local, { ...scope, ...options, id: copy.id, target: 'REJECT' })
+    ).document;
+    expect(
+      updated.trafficRuleGroups.find((g) => g.id === group.id)?.clientProvider
+        ?.targetBuiltIn,
+    ).toBe('DIRECT');
+    expect(
+      updated.trafficRuleGroups.find((g) => g.id === copy.id)?.clientProvider
+        ?.targetBuiltIn,
+    ).toBe('REJECT');
+    const ids = resolveCompositionProfile(
+      updated,
+      'full',
+    ).trafficRuleGroupIds.filter((id) => id !== copy.id);
+    const disabled = await edit(updated, {
+      ...scope,
+      action: 'select-rule-groups',
+      ids,
+    });
+    const removed = await edit(disabled.document, {
+      ...scope,
+      action: 'delete-rule-group',
+      id: copy.id,
+    });
+    expect(
+      removed.document.trafficRuleGroups.filter((g) => g.clientProvider),
+    ).toEqual([group]);
+  });
   it('atomically saves ordered aliases and retains omitted values', async () => {
     const doc = common();
     const profile = doc.profiles.find((p) => !p.common)!;

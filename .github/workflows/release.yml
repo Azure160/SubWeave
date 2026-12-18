@@ -2,6 +2,10 @@ name: Container image
 
 on:
   workflow_call:
+    outputs:
+      digest:
+        description: Verified multi-platform image digest
+        value: ${{ jobs.publish.outputs.digest }}
 
 permissions:
   contents: read
@@ -10,6 +14,8 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
     timeout-minutes: 30
     concurrency:
       group: image-${{ github.ref }}

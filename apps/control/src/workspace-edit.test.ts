@@ -38,6 +38,86 @@ const content = stringify(
 );
 
 describe('workspace commands', () => {
+  it('never reads client lists and removes unshared remote sources on mode changes', async () => {
+    const options = {
+      action: 'save-online-rules',
+      mode: 'client',
+      content,
+      profileId: 'base',
+      name: 'Public',
+      url: 'https://rules.example.org/domains.yaml',
+      behavior: 'domain',
+      format: 'yaml',
+      target: 'main',
+      confirmPublicUrl: true,
+    };
+    const fail = () => {
+      throw new Error('unexpected network');
+    };
+    for (const invalid of [
+      { confirmPublicUrl: false },
+      { format: 'mrs', behavior: 'classical' },
+      { interval: 0 },
+      ...[
+        'https://localhost/a',
+        'https://server.internal/a',
+        'https://0x7f000001/a',
+        'https://127.0.0.1/a',
+        'https://[::1]/a',
+        'https://user:pass@example.org/a',
+        'https://example.org/a?token=x',
+        'http://example.org/a',
+        'https://example.org/a#secret',
+      ].map((url) => ({ url })),
+    ]) {
+      await expect(
+        editWorkspace({ ...options, ...invalid }, fail),
+      ).rejects.toThrow(/公开|下发/);
+    }
+    const first = await editWorkspace(options, fail);
+    expect(first.document.trafficRuleSources).toEqual([]);
+    const id = first.document.trafficRuleGroups[0]!.id;
+    const current = { ...options, content: first.content, id };
+    await expect(
+      transform({ ...current, action: 'inspect-online-rules' }, fail),
+    ).rejects.toThrow('不会');
+    const server = { ...current, mode: 'auto', format: 'domain' };
+    const get = () => Promise.resolve('www.example.org');
+    const checked = await transform(
+      { ...server, action: 'inspect-online-rules' },
+      get,
+    );
+    if (!('preview' in checked)) throw new Error('missing preview');
+    const saved = await editWorkspace(
+      { ...server, digest: checked.preview.digest },
+      get,
+    );
+    expect(saved.document.trafficRuleGroups[0]?.clientProvider).toBeUndefined();
+    expect(saved.document.trafficRuleSources).toHaveLength(1);
+    const back = await editWorkspace(
+      {
+        ...current,
+        content: saved.content,
+        target: 'DIRECT',
+        format: 'mrs',
+        behavior: 'ipcidr',
+      },
+      fail,
+    );
+    expect(back.document.trafficRuleSources).toEqual([]);
+    expect(back.document.trafficRuleGroups).toMatchObject([
+      {
+        id,
+        clientProvider: {
+          targetBuiltIn: 'DIRECT',
+          format: 'mrs',
+          interval: 86400,
+        },
+        sourceIds: [],
+        rules: [],
+      },
+    ]);
+  });
   it('prunes cleared default assignments only after every output stops using them', async () => {
     const added = await editWorkspace({
       action: 'source-default',

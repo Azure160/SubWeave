@@ -1,4 +1,4 @@
-/* global confirm */
+/* global confirm, document */
 import {
   field,
   btn,
@@ -61,10 +61,92 @@ export function mountRules(
     redo = btn('重做', () => restore(forward, back));
   const add = btn('新增规则', () => edit(-1));
   const mode = box('sw-switch', tableBtn, codeBtn);
-  const tools = box('sw-bar', mode, undo, redo, add);
+  const audit = btn('检查整条路由', () => {
+    const physical = lines.flatMap((text, i) =>
+      text.trim() && !text.trim().startsWith('#') ? [i] : [],
+    );
+    ctx.audit(
+      {
+        id: group?.id,
+        ...(dirty()
+          ? {
+              name: name.value.trim(),
+              rules: raw,
+              origin: origin.value,
+              exception: !!exception,
+            }
+          : {}),
+      },
+      (n) => reveal(physical[n - 1]),
+    );
+  });
+  const tools = box('sw-bar', mode, undo, redo, add, audit);
   const find = field('查找组内规则', 'search'),
     jump = field('行号', 'number');
   jump.min = 1;
+  async function pasteRules(text) {
+    const current = cm;
+    if (!current || !ctx.active()) return;
+    try {
+      const { extractRules, mappedText } = await import('/rule-import.js');
+      if (disposed || current !== cm || !ctx.active()) return;
+      const { rows, skipped } = extractRules(text);
+      const target = select('规则出口', [
+        ['', '保留每行的出口'],
+        ...policy.options,
+      ]);
+      const insertion = select('加入方式', [
+        ['cursor', '插入光标处或替换选区'],
+        ['replace', '替换整组规则'],
+      ]);
+      const info = el(
+        'p',
+        'hint',
+        '共 ' +
+          rows.length +
+          ' 条规则' +
+          (skipped ? '，跳过 ' + skipped + ' 条组外兜底 MATCH' : '') +
+          '。只提取规则，其他配置不会导入。',
+      );
+      const sample = el('pre', 'sw-import-sample');
+      const preview = () => {
+        sample.textContent = mappedText(rows.slice(0, 3), target.value);
+      };
+      preview();
+      target.onchange = preview;
+      dialog(
+        root,
+        '加入规则',
+        [info, label('规则出口', target), label('加入方式', insertion), sample],
+        '加入草稿',
+        () => {
+          if (!disposed && cm === current)
+            cm.insertRules(
+              mappedText(rows, target.value),
+              insertion.value === 'replace',
+            );
+        },
+      );
+    } catch (e) {
+      if (!disposed) ctx.error(e.message);
+    }
+  }
+  const readFile = btn('打开文件', () => {
+    const picker = el('input');
+    picker.type = 'file';
+    picker.accept = '.yaml,.yml,.txt,text/plain';
+    picker.onchange = async () => {
+      const file = picker.files[0];
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) return ctx.error('文件不能超过 8 MiB。');
+      try {
+        await pasteRules(await file.text());
+      } catch {
+        ctx.error('读取失败，请检查文件。');
+      }
+    };
+    picker.click();
+  });
   const findCode = btn('查找替换', () => cm?.search());
   const bulk = box('sw-bar');
   const jumpTo = () => {
@@ -79,6 +161,7 @@ export function mountRules(
     'sw-bar',
     find,
     findCode,
+    readFile,
     box('sw-jump', jump, btn('跳转', jumpTo)),
   );
   const notice = box('sw-notice');
@@ -95,7 +178,7 @@ export function mountRules(
   const help = el(
     'small',
     'hint',
-    '每行一条规则。空行和 # 注释不会保存。Alt + ↑ / ↓ 移动选中行，Ctrl + 空格补全。',
+    '可直接粘贴 YAML 或逐行规则。空行和 # 注释不会保存。Alt + ↑ / ↓ 移动选中行，Ctrl + 空格补全。',
   );
   root.append(
     tools,
@@ -139,6 +222,12 @@ export function mountRules(
     ctx.dirty(dirty());
     undo.disabled = loading || !(cm?.canUndo() || back.length);
     redo.disabled = loading || !(cm?.canRedo() || forward.length);
+    audit.disabled =
+      !!timer ||
+      loading ||
+      !name.value.trim() ||
+      !validCount ||
+      issues.some((p) => p.severity === 'error');
     save.disabled =
       !!timer ||
       loading ||
@@ -246,7 +335,7 @@ export function mountRules(
     tableBtn.setAttribute('aria-pressed', String(!cm));
     codeBtn.setAttribute('aria-pressed', String(!!cm));
     find.hidden = !!cm;
-    findCode.hidden = help.hidden = !cm;
+    findCode.hidden = readFile.hidden = help.hidden = !cm;
     pages.nav.hidden = !!cm;
     bulk.hidden = !!cm || !selected.size;
     body.classList.toggle('is-code', !!cm);
@@ -274,6 +363,7 @@ export function mountRules(
       body.scrollTop = 0;
       cm = mountCode(body, raw, {
         matchers,
+        pasteRules,
         complete: policy.options.map(([id]) => id),
         change(text) {
           raw = text;
@@ -571,4 +661,79 @@ export function orderDialog(host, groups, independent, save) {
     save(order.map((g) => g.id));
   });
   d.classList.add('sw-editor', 'sw-groups');
+}
+
+export function showRouteAudit(report, locate) {
+  const { errors, warnings, findings, notes, count, groupCount, draftId } =
+    report;
+  const modal = el('dialog', 'sw-dialog sw-audit');
+  modal.setAttribute('aria-label', '路由检查结果');
+  const list = box('sw-audit-list');
+  const header = box(
+    'sw-audit-heading',
+    el('h3', '', '路由检查结果'),
+    btn('关闭', () => modal.close()),
+  );
+  const summary = el(
+    'strong',
+    '',
+    groupCount +
+      ' 组 · ' +
+      count +
+      ' 条规则 · ' +
+      errors +
+      ' 处错误 · ' +
+      warnings +
+      ' 条警告',
+  );
+  const note = el(
+    'p',
+    'hint',
+    '按当前配置的匹配顺序和本地快照检查，不保存草稿，不测试实时连通性。',
+  );
+  if (!findings.length)
+    list.append(
+      el(
+        'p',
+        'sw-audit-good',
+        notes.length ? '已检查的部分未发现冲突。' : '未发现冲突。',
+      ),
+    );
+  for (const item of findings) {
+    const row = box('sw-audit-row sw-audit-' + item.severity);
+    const where = item.place;
+    const details = box('sw-audit-detail');
+    details.append(
+      el(
+        'strong',
+        '',
+        (item.severity === 'error' ? '错误' : '警告') +
+          (where ? ' · ' + where.name + ' · 第 ' + where.line + ' 行' : ''),
+      ),
+      el('div', '', item.message),
+    );
+    row.append(details);
+    if (locate && draftId && where?.groupId === draftId)
+      row.append(
+        btn('定位', () => {
+          modal.close();
+          locate(where.line);
+        }),
+      );
+    list.append(row);
+  }
+  if (findings.length < errors + warnings)
+    list.append(el('p', 'hint', '仅展示前 ' + findings.length + ' 处。'));
+  if (notes.length)
+    list.prepend(
+      box(
+        'sw-audit-note',
+        el('strong', '', '检查范围'),
+        ...notes.map((text) => el('div', '', text)),
+      ),
+    );
+  modal.append(header, summary, note, list);
+  modal.onclose = () => modal.remove();
+  document.body.append(modal);
+  modal.showModal();
 }

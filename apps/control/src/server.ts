@@ -37,6 +37,7 @@ import { parse } from 'yaml';
 
 import { editProject } from './project-edit.js';
 import { editWorkspace } from './workspace-edit.js';
+import { auditRoute } from './route-audit.js';
 import { editComposition } from './composition-edit.js';
 import { subscriptionDiff } from './subscription-diff.js';
 import { InputValidationError, UserActionError } from './input-error.js';
@@ -145,6 +146,7 @@ const assets = new Map([
 export const editorAssets = new Set([
   '/names.js',
   '/rules.js',
+  '/rule-import.js',
   '/code-editor.js',
   '/editors.css',
 ]);
@@ -904,6 +906,21 @@ export function createControlServer(options: ControlServerOptions): Server {
             if (!raw || typeof raw !== 'object' || Array.isArray(raw))
               throw new UserActionError('操作内容无效。');
             const payload = raw as Record<string, unknown>;
+            if (payload.action === 'audit-routing') {
+              response.setHeader('etag', state.etag);
+              json(
+                response,
+                200,
+                await auditRoute(
+                  projectPath,
+                  options.dataDirectory,
+                  document,
+                  state.content,
+                  payload,
+                ),
+              );
+              return;
+            }
             if (
               payload.action === 'delete-subscription' &&
               !principal.scopes.includes('publish')

@@ -393,115 +393,34 @@ export async function editWorkspace(
         : undefined;
     if (!target)
       throw new UserActionError('请选择当前版本中的本地策略或内置出口');
-    const upstreamTargets =
-      payload.upstreamTargets === undefined
-        ? []
-        : list(payload.upstreamTargets);
-    const sourceId = workspaceId('online-source');
-    const sourceSchema =
-      projectDocumentSchema.shape.trafficRuleSources.unwrap().element;
-    // Validate the URL and selected format before fetching.
-    const source = sourceSchema.parse({
-      id: sourceId,
-      type: 'url',
-      url,
-      format,
-      ...target,
-      requireRules: true,
-      ...(format === 'clash-config'
-        ? {
-            upstreamTargets: upstreamTargets.length
-              ? upstreamTargets
-              : ['preview'],
-          }
-        : {}),
-      staleIfErrorSeconds: 604_800,
-    });
-    const inspected = inspectOnlineRules(
-      await fetchTemplate(url),
-      format,
-      upstreamTargets,
-      target,
-    );
-    const digest =
-      inspected.digest &&
-      createHash('sha256')
-        .update(JSON.stringify([profileId, url, inspected.digest]))
-        .digest('hex');
     const previous =
       typeof payload.id === 'string'
         ? document.trafficRuleGroups.find(
             (g) =>
               g.id === payload.id &&
-              g.onlineSourceId &&
+              (g.onlineSourceId ?? g.clientProvider) &&
               currentOrder.includes(g.id),
           )
         : undefined;
     if (payload.id !== undefined && !previous)
       throw new UserActionError('此版本未启用该在线规则组');
-    if (payload.action === 'inspect-online-rules') {
-      const condition = (r: { matcher: string; value?: string | undefined }) =>
-        `${r.matcher}\0${r.value ?? ''}`;
-      const local = new Set(
-        [
-          ...document.trafficRules.filter((r) =>
-            resolved.value.trafficRuleIds.includes(r.id),
-          ),
-          ...document.trafficRuleGroups
-            .filter(
-              (g) =>
-                currentOrder.includes(g.id) &&
-                g.enabled &&
-                g.id !== previous?.id,
-            )
-            .flatMap((g) => g.rules),
-        ].map(condition),
-      );
-      const key = (r: {
-        matcher: string;
-        value?: string | undefined;
-        targetGroupId?: string | undefined;
-        targetBuiltIn?: string | undefined;
-        noResolve?: boolean | undefined;
-      }) =>
-        JSON.stringify([
-          r.matcher,
-          r.value,
-          r.targetGroupId,
-          r.targetBuiltIn,
-          !!r.noResolve,
-        ]);
-      const before = new Set(previous?.rules.map(key));
-      const after = new Set(inspected.rules.map(key));
-      const added = inspected.rules.filter((r) => !before.has(key(r)));
-      const removed = previous?.rules.filter((r) => !after.has(key(r))) ?? [];
-      return {
-        preview: {
-          digest,
-          categories: inspected.categories,
-          count: inspected.rules.length,
-          exactOverlap: inspected.rules.filter((r) => local.has(condition(r)))
-            .length,
-          sample: inspected.rules.slice(0, 20),
-          diagnostics: inspected.diagnostics,
-          ...(previous && !previous.sourceIds.length && digest
-            ? {
-                diff: {
-                  added: added.length,
-                  removed: removed.length,
-                  additions: added.slice(0, 10),
-                  removals: removed.slice(0, 10),
-                },
-              }
-            : {}),
-        },
-      };
-    }
-    if (!digest || digest !== payload.digest)
-      throw new UserActionError('规则选择或上游内容已变化，请重新预览后应用');
-    if (payload.mode !== 'auto' && payload.mode !== 'review')
-      throw new UserActionError('请选择更新方式');
-    const previousIsShared = previous && usedElsewhere(previous.id);
+    // Common subscribers follow the same plan; editing it must not orphan
+    // the old address or leave the old source in the refresh queue.
+    const previousIsShared =
+      previous &&
+      (profile.common
+        ? document.routingPlans.some(
+            (plan) =>
+              plan.id !== profile.routingPlanId &&
+              plan.groupIds.includes(previous.id),
+          ) ||
+          usersOfRuleGroup(previous.id).some(
+            (other) =>
+              other.id !== profileId &&
+              (other.routingPlanId !== undefined ||
+                other.trafficRuleGroupIds?.values.includes(previous.id)),
+          )
+        : usedElsewhere(previous.id));
     const id =
       previous && !previousIsShared ? previous.id : workspaceId('online-rules');
     const oldSource =
@@ -520,24 +439,171 @@ export async function editWorkspace(
       !document.routingPlans.some((p) => p.sourceIds?.includes(oldSource))
         ? document.trafficRuleSources.findIndex((item) => item.id === oldSource)
         : -1;
-    if (sourceIndex !== -1 && oldSource) source.id = oldSource;
-    if (sourceIndex !== -1) document.trafficRuleSources[sourceIndex] = source;
-    else document.trafficRuleSources.push(source);
-    const updated = {
+    let updated: (typeof document.trafficRuleGroups)[number];
+    const base = {
       id,
-      name: text(payload.name, '在线规则组名称').trim(),
       origin: 'template' as const,
-      enabled: true,
-      onlineSourceId: source.id,
-      rules:
-        payload.mode === 'review'
-          ? inspected.rules.map((r, index) => ({
-              ...r,
-              id: `${id}-${String(index + 1)}`,
-            }))
-          : [],
-      sourceIds: payload.mode === 'auto' ? [source.id] : [],
+      enabled: previous?.enabled ?? true,
+      ...(previous?.ownerProfileId ? { ownerProfileId: profileId } : {}),
     };
+    if (payload.mode === 'client') {
+      if (payload.action !== 'save-online-rules')
+        throw new UserActionError('客户端清单不会由服务器读取或预览');
+      if (payload.confirmPublicUrl !== true)
+        throw new UserActionError('请确认此公开地址可以下发给所有订阅接收者');
+      const result = projectDocumentSchema.shape.trafficRuleGroups
+        .unwrap()
+        .element.safeParse({
+          ...base,
+          name: text(payload.name, '在线规则组名称').trim(),
+          clientProvider: {
+            url,
+            format,
+            behavior: payload.behavior,
+            interval: payload.interval,
+            confirmPublicUrl: true,
+            ...target,
+          },
+        });
+      if (!result.success)
+        throw new UserActionError(
+          '请使用公开 HTTPS 域名路径（不含凭据、端口或查询参数），检查清单类型、格式及更新周期（300–2592000 秒）。MRS 不支持 classical。',
+        );
+      updated = result.data;
+      if (sourceIndex !== -1)
+        document.trafficRuleSources.splice(sourceIndex, 1);
+      report = {
+        message: '已将客户端清单加入草稿。发布后由接收者的客户端直接下载。',
+      };
+    } else {
+      if (
+        previous?.clientProvider &&
+        payload.mode !== 'auto' &&
+        payload.mode !== 'review'
+      )
+        throw new UserActionError('请明确切换至服务端同步');
+      const upstreamTargets =
+        payload.upstreamTargets === undefined
+          ? []
+          : list(payload.upstreamTargets);
+      const sourceId = workspaceId('online-source');
+      const sourceSchema =
+        projectDocumentSchema.shape.trafficRuleSources.unwrap().element;
+      // Validate the URL and selected format before fetching.
+      const source = sourceSchema.parse({
+        id: sourceId,
+        type: 'url',
+        url,
+        format,
+        ...target,
+        requireRules: true,
+        ...(format === 'clash-config'
+          ? {
+              upstreamTargets: upstreamTargets.length
+                ? upstreamTargets
+                : ['preview'],
+            }
+          : {}),
+        staleIfErrorSeconds: 604_800,
+      });
+      const inspected = inspectOnlineRules(
+        await fetchTemplate(url),
+        format,
+        upstreamTargets,
+        target,
+      );
+      const digest =
+        inspected.digest &&
+        createHash('sha256')
+          .update(JSON.stringify([profileId, url, inspected.digest]))
+          .digest('hex');
+      if (payload.action === 'inspect-online-rules') {
+        const condition = (r: {
+          matcher: string;
+          value?: string | undefined;
+        }) => `${r.matcher}\0${r.value ?? ''}`;
+        const local = new Set(
+          [
+            ...document.trafficRules.filter((r) =>
+              resolved.value.trafficRuleIds.includes(r.id),
+            ),
+            ...document.trafficRuleGroups
+              .filter(
+                (g) =>
+                  currentOrder.includes(g.id) &&
+                  g.enabled &&
+                  g.id !== previous?.id,
+              )
+              .flatMap((g) => g.rules),
+          ].map(condition),
+        );
+        const key = (r: {
+          matcher: string;
+          value?: string | undefined;
+          targetGroupId?: string | undefined;
+          targetBuiltIn?: string | undefined;
+          noResolve?: boolean | undefined;
+        }) =>
+          JSON.stringify([
+            r.matcher,
+            r.value,
+            r.targetGroupId,
+            r.targetBuiltIn,
+            !!r.noResolve,
+          ]);
+        const before = new Set(previous?.rules.map(key));
+        const after = new Set(inspected.rules.map(key));
+        const added = inspected.rules.filter((r) => !before.has(key(r)));
+        const removed = previous?.rules.filter((r) => !after.has(key(r))) ?? [];
+        return {
+          preview: {
+            digest,
+            categories: inspected.categories,
+            count: inspected.rules.length,
+            exactOverlap: inspected.rules.filter((r) => local.has(condition(r)))
+              .length,
+            sample: inspected.rules.slice(0, 20),
+            diagnostics: inspected.diagnostics,
+            ...(previous &&
+            !previous.clientProvider &&
+            !previous.sourceIds.length &&
+            digest
+              ? {
+                  diff: {
+                    added: added.length,
+                    removed: removed.length,
+                    additions: added.slice(0, 10),
+                    removals: removed.slice(0, 10),
+                  },
+                }
+              : {}),
+          },
+        };
+      }
+      if (!digest || digest !== payload.digest)
+        throw new UserActionError('规则选择或上游内容已变化，请重新预览后应用');
+      if (payload.mode !== 'auto' && payload.mode !== 'review')
+        throw new UserActionError('请选择更新方式');
+      if (sourceIndex !== -1 && oldSource) source.id = oldSource;
+      if (sourceIndex !== -1) document.trafficRuleSources[sourceIndex] = source;
+      else document.trafficRuleSources.push(source);
+      updated = {
+        ...base,
+        name: text(payload.name, '在线规则组名称').trim(),
+        onlineSourceId: source.id,
+        rules:
+          payload.mode === 'review'
+            ? inspected.rules.map((r, index) => ({
+                ...r,
+                id: `${id}-${String(index + 1)}`,
+              }))
+            : [],
+        sourceIds: payload.mode === 'auto' ? [source.id] : [],
+      };
+      report = {
+        message: `已将 ${String(inspected.rules.length)} 条在线规则的配置应用到当前版本草稿；确认发布后才会生效。`,
+      };
+    }
     if (id === previous?.id)
       document.trafficRuleGroups[document.trafficRuleGroups.indexOf(previous)] =
         updated;
@@ -551,9 +617,6 @@ export async function editWorkspace(
       profile.routingPlanId ? undefined : `${profile.name} · 路由`,
       resolved.value,
     );
-    report = {
-      message: `已将 ${String(inspected.rules.length)} 条在线规则的配置应用到当前版本草稿；确认发布后才会生效。`,
-    };
   } else if (payload.action === 'save-routing-plan') {
     setRoutingGroups(
       document,
@@ -567,7 +630,12 @@ export async function editWorkspace(
       (g) => g.id === payload.id && currentOrder.includes(g.id),
     );
     const after = payload.after;
-    if (!group || group.onlineSourceId || group.sourceIds.length)
+    if (
+      !group ||
+      group.onlineSourceId ||
+      group.clientProvider ||
+      group.sourceIds.length
+    )
       throw new UserActionError('仅可拆分当前方案内的静态规则组');
     if (
       typeof after !== 'number' ||
@@ -771,6 +839,7 @@ export async function editWorkspace(
         .filter(
           (group) =>
             !!group.onlineSourceId ||
+            !!group.clientProvider ||
             group.sourceIds.some((sourceId) => remoteRules.has(sourceId)),
         )
         .map((group) => group.id),
@@ -958,7 +1027,11 @@ export async function editWorkspace(
         )
         .map((g) => g.name),
       ...document.trafficRuleGroups
-        .filter((g) => g.rules.some((r) => r.targetGroupId === id))
+        .filter(
+          (g) =>
+            g.clientProvider?.targetGroupId === id ||
+            g.rules.some((r) => r.targetGroupId === id),
+        )
         .map((g) => g.name),
       ...document.trafficRuleSources
         .filter((r) => r.targetGroupId === id)
@@ -1035,7 +1108,7 @@ export async function editWorkspace(
     );
     if (payload.id !== undefined && !existing)
       throw new UserActionError('规则组已不存在，请重新加载');
-    if (existing?.onlineSourceId)
+    if (existing?.onlineSourceId || existing?.clientProvider)
       throw new UserActionError('请通过在线规则编辑或确认更新');
     const shared = existing && usedElsewhere(existing.id);
     const id =

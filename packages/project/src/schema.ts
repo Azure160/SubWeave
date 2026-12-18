@@ -1,3 +1,4 @@
+import { validClientProvider } from '@subweave/application';
 import { z } from 'zod';
 
 import type { MatchExpression } from '@subweave/compiler';
@@ -244,16 +245,40 @@ const trafficRule = z
     },
   );
 
-const trafficRuleGroup = z.strictObject({
-  id,
-  ownerProfileId: id.optional(),
-  name: nonEmpty,
-  origin: z.enum(['custom', 'base', 'template']),
-  enabled: z.boolean().default(true),
-  rules: z.array(trafficRule).max(100_000).default([]),
-  sourceIds: idList.default([]),
-  onlineSourceId: id.optional(),
-});
+const trafficRuleGroup = z
+  .strictObject({
+    id,
+    ownerProfileId: id.optional(),
+    name: nonEmpty,
+    origin: z.enum(['custom', 'base', 'template']),
+    enabled: z.boolean().default(true),
+    rules: z.array(trafficRule).max(100_000).default([]),
+    sourceIds: idList.default([]),
+    onlineSourceId: id.optional(),
+    clientProvider: z
+      .strictObject({
+        url: z.string(),
+        behavior: z.enum(['domain', 'ipcidr', 'classical']),
+        format: z.enum(['yaml', 'text', 'mrs']),
+        interval: z.number().int().default(86400),
+        targetGroupId: id.optional(),
+        targetBuiltIn: z
+          .enum(['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'])
+          .optional(),
+        confirmPublicUrl: z.literal(true),
+      })
+      .refine(validClientProvider, '无效的客户端清单地址、格式、出口或更新周期')
+      .optional(),
+  })
+  .refine(
+    (g) =>
+      !g.clientProvider ||
+      (g.origin === 'template' &&
+        !g.onlineSourceId &&
+        !g.rules.length &&
+        !g.sourceIds.length),
+    '客户端清单不能混入本地或服务端规则',
+  );
 
 const ruleSourceBase = {
   id,

@@ -58,7 +58,11 @@ function colors(view, problems) {
   return Decoration.set(marks, true);
 }
 
-export function mountCode(parent, text, { complete, change, matchers }) {
+export function mountCode(
+  parent,
+  text,
+  { complete, change, matchers, pasteRules },
+) {
   let problems = new Map();
   const syntax = ViewPlugin.fromClass(
     class {
@@ -100,6 +104,21 @@ export function mountCode(parent, text, { complete, change, matchers }) {
         replace: '替换',
         'replace all': '全部替换',
         close: '关闭',
+      }),
+      EditorView.domEventHandlers({
+        paste(event) {
+          const text = event.clipboardData?.getData('text/plain');
+          if (
+            !text ||
+            !/^(?:\s*-\s+|\s*(?:rules|payload|proxies|proxy-groups)\s*:|\s*[[{])/mu.test(
+              text,
+            )
+          )
+            return false;
+          event.preventDefault();
+          pasteRules(text);
+          return true;
+        },
       }),
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -167,6 +186,21 @@ export function mountCode(parent, text, { complete, change, matchers }) {
     line: () =>
       view.state.doc.lineAt(view.state.selection.main.head).number - 1,
     search: () => openSearchPanel(view),
+    insertRules(text, replace) {
+      const { from, to } = view.state.selection.main;
+      const { doc } = view.state;
+      const prefix = from > doc.lineAt(from).from ? '\n' : '';
+      const suffix = to < doc.lineAt(to).to ? '\n' : '';
+      const insert = replace ? text : prefix + text + suffix;
+      const start = replace ? 0 : from;
+      view.dispatch({
+        changes: { from: start, to: replace ? doc.length : to, insert },
+        selection: { anchor: start + insert.length },
+        userEvent: 'input.paste',
+        scrollIntoView: true,
+      });
+      view.focus();
+    },
     undo: () => undo(view),
     redo: () => redo(view),
     canUndo: () => undoDepth(view.state) > 0,

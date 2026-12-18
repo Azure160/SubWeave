@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'V*']
 
 permissions:
   contents: read
@@ -182,3 +182,37 @@ jobs:
       contents: read
       packages: write
     uses: ./.github/workflows/release.yml
+
+  github-release:
+    needs: publish
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish verified version on GitHub
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^[vV](0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 0
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          repo="$GITHUB_REPOSITORY"
+          [[ "$(gh api "repos/$repo/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          if gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+            echo "Release already exists, preserving its notes."
+            exit 0
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          if gh api "repos/$repo/contents/docs/releases/$tag.md?ref=$GITHUB_SHA" --jq .content > "$notes.base64" 2>/dev/null; then
+            base64 -d "$notes.base64" > "$notes"
+          else
+            printf '## SubWeave %s\n' "$tag" > "$notes"
+          fi
+          printf '\n## 镜像与验证\n\n- `ghcr.io/azure160/subweave:%s`\n- `ghcr.io/azure160/subweave@%s`\n- [构建记录](%s/%s/actions/runs/%s) · [升级指南](%s/%s/blob/%s/docs/single-host.md)\n' \
+            "$tag" "$IMAGE_DIGEST" "$GITHUB_SERVER_URL" "$repo" "$GITHUB_RUN_ID" "$GITHUB_SERVER_URL" "$repo" "$tag" >> "$notes"
+          gh release create "$tag" -R "$repo" --verify-tag --title "$tag · SubWeave" --notes-file "$notes" --generate-notes
