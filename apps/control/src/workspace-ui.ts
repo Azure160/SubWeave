@@ -2,7 +2,8 @@ export const WORKSPACE_CSS = `#workspace{display:grid;grid-template-columns:210p
 .wp-list{container-type:inline-size;min-width:0;overflow-wrap:anywhere;border-radius:14px;background:#fff;color:#263e53}
 .wp-list.wp-editing>:not(.wp-panel),.wp-list [hidden]{display:none!important}
 .wp-list .mini-actions,.wp-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.wp-list .wp-bar{margin:16px 0 18px}
+#workspace .wp-list>.wp-bar{margin:16px 0 12px}
+#workspace .wp-list :is(.wp-row,.material-card)>.mini-actions{margin:0}
 .wp-list .wp-bar input{flex:1 1 180px;max-width:320px;margin:0}
 .wp-list button{margin:0;border-radius:9px;min-height:36px;white-space:normal;max-width:100%}
 .wp-list button.wp-main{background:#00796d;color:white;border-color:#00796d}

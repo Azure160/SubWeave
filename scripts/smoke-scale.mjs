@@ -41,6 +41,14 @@ const ready = () =>
   page.waitForFunction(() => !document.querySelector('#reload')?.disabled);
 const timings = {};
 let publishedLink;
+async function checkDividerGap(list) {
+  const gap = await list.evaluate((panel) => {
+    const bar = panel.querySelector('.wp-bar');
+    const row = panel.querySelector('.wp-row,.material-card');
+    return row.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+  });
+  assert.ok(gap >= 8, '工具栏与首行分割线间距不足：' + gap + 'px');
+}
 async function step(name, task) {
   const start = performance.now();
   await task();
@@ -125,6 +133,7 @@ try {
       await page.getByRole('link', { name, exact: true }).click();
       const list = page.locator('#' + id + '-view .wp-list');
       await list.waitFor();
+      await checkDividerGap(list);
       assert.equal(await list.locator('details, form').count(), 0);
       await list
         .getByRole('button', { name: '编辑', exact: true })
@@ -144,6 +153,7 @@ try {
   });
   await step('ruleSearchEditMs', async () => {
     await page.getByRole('link', { name: '分流规则', exact: true }).click();
+    await checkDividerGap(page.locator('#rules-view .wp-list:visible'));
 
     const click = (name) =>
       page.getByRole('button', { name, exact: true }).first().click();
