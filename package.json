@@ -1,6 +1,6 @@
 {
   "name": "subweave",
-  "version": "1.3.0",
+  "version": "1.3.2",
   "private": true,
   "description": "A self-hosted, plugin-driven proxy subscription composer and publisher.",
   "license": "MIT",
