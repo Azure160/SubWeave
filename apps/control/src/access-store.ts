@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { parseSchedule, type TaskSchedule } from './tasks.js';
 
 export const ACCESS_SCOPES = ['read', 'write', 'publish', 'security'] as const;
 export type AccessScope = (typeof ACCESS_SCOPES)[number];
@@ -258,13 +259,32 @@ export class AccessStore {
     ]);
     return { id, secret };
   }
+  taskSchedule(): TaskSchedule {
+    const row = this.#database
+      .prepare("SELECT value FROM management_meta WHERE id='task-schedule-v1'")
+      .get();
+    return row
+      ? parseSchedule(JSON.parse(String(row.value)))
+      : { refresh: null, backup: null };
+  }
+  saveTaskSchedule(schedule: TaskSchedule) {
+    this.#database
+      .prepare(
+        "INSERT OR REPLACE INTO management_meta (id,value) VALUES ('task-schedule-v1',?)",
+      )
+      .run(JSON.stringify(schedule));
+  }
   close() {
     this.#database.close();
   }
 }
 
 export function requiredScope(method: string, path: string): AccessScope {
-  if (path.startsWith('/api/access') || path.startsWith('/api/backups'))
+  if (
+    path.startsWith('/api/access') ||
+    path.startsWith('/api/backups') ||
+    path === '/api/tasks/schedule'
+  )
     return 'security';
   if (
     path === '/api/auth/me' ||

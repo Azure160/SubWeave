@@ -15,6 +15,101 @@ afterEach(async () => {
 });
 
 describe('control server', () => {
+  it('persists validated admin schedules and restores deployment intervals', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'subweave-schedule-'));
+    directories.push(directory);
+    const adminToken = 'a-secure-management-token-that-is-long-enough';
+    for (const restart of [false, true]) {
+      const server = createControlServer({
+        projectPath: join(directory, 'subweave.yaml'),
+        dataDirectory: join(directory, 'data'),
+        adminToken,
+        refreshIntervalSeconds: 0,
+        backupIntervalSeconds: 86400,
+      });
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      try {
+        const address = server.address();
+        if (!address || typeof address === 'string')
+          throw new Error('missing address');
+        const api = (
+          path: string,
+          method = 'GET',
+          body?: unknown,
+          key = adminToken,
+        ) =>
+          fetch('http://127.0.0.1:' + String(address.port) + '/api/' + path, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + key,
+              'content-type': 'application/json',
+            },
+            ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+          });
+        const state = async (): Promise<unknown> => (await api('tasks')).json();
+        const save = (body: unknown, key?: string) =>
+          api('tasks/schedule', 'PUT', body, key);
+        const schedule = { refresh: 3600, backup: 0 };
+        const defaults = { refresh: null, backup: null };
+        if (!restart) {
+          expect(await state()).toMatchObject({
+            schedule: defaults,
+            refresh: { enabled: false, nextRunAt: null },
+          });
+          for (const scopes of [['read', 'write', 'publish'], ['security']]) {
+            const key = (await (
+              await api('access/keys', 'POST', {
+                name: 'limited',
+                kind: 'api',
+                scopes,
+              })
+            ).json()) as { secret: string };
+            expect((await save(schedule, key.secret)).status).toBe(403);
+          }
+          for (const backup of [
+            -1,
+            1,
+            59,
+            60.1,
+            604801,
+            undefined,
+            '3600',
+            true,
+          ]) {
+            expect((await save({ refresh: 3600, backup })).status).toBe(400);
+          }
+          expect(await state()).toMatchObject({ schedule: defaults });
+          expect((await save(schedule)).status).toBe(200);
+          expect((await save({ ...defaults, expected: defaults })).status).toBe(
+            409,
+          );
+        }
+        expect(await state()).toMatchObject({
+          schedule,
+          refresh: {
+            enabled: true,
+            intervalSeconds: 3600,
+            nextRunAt: expect.any(String) as unknown,
+            lastTrigger: null,
+          },
+          backup: { enabled: false, nextRunAt: null },
+        });
+        if (restart) {
+          expect((await save(defaults)).status).toBe(200);
+          expect(await state()).toMatchObject({
+            schedule: defaults,
+            refresh: { enabled: false, nextRunAt: null },
+            backup: {
+              intervalSeconds: 86400,
+              nextRunAt: expect.any(String) as unknown,
+            },
+          });
+        }
+      } finally {
+        await new Promise<void>((done) => server.close(() => done()));
+      }
+    }
+  });
   it('authenticates API access and prevents stale project overwrites', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'subweave-control-'));
     directories.push(directory);

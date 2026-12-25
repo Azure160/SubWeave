@@ -203,9 +203,12 @@ body.connected{background:#f4f7f7;color:#172f37;--sw-focus:#00796d;--sw-bg:#f4f7
 #workspace .filter-bar label{font-size:13px}
 .node-options,.node-options label{margin:10px 0}
 .task-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:16px 0}
-.task-summary>div{display:grid;grid-template-columns:1fr auto;gap:6px;padding:14px;background:#f3f8f8;border-radius:12px}
+.task-summary>div{display:grid;grid-template-columns:1fr auto;align-content:start;gap:6px;padding:14px;background:#f3f8f8;border-radius:12px}
 .task-summary b{font-size:13px;color:#00796d}
 .task-summary small{grid-column:1/-1}
+.task-summary b.manual-only{color:var(--sw-muted)}
+.task-summary small.task-error{color:#a53d36}
+#workspace .task-settings label[hidden]{display:none}
 #workspace #operations-view article>button{margin:4px 9px 4px 0}
 .backup-files{display:grid;gap:8px;overflow-wrap:anywhere}
 .backup-files a{font-size:14px;padding:10px 0;border-top:1px solid var(--sw-border);color:var(--sw-focus)}

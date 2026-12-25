@@ -23,7 +23,15 @@ SUBWEAVE_SUBSCRIPTION_ORIGIN=https://share.example.com
 SUBWEAVE_CADDYFILE=./deploy/Caddyfile.split
 ```
 
-管理入口建议再限制访问来源。反代不要缓存管理响应、记录完整订阅路径或 Authorization，也不要改写 ETag。默认每小时刷新、每天备份；在 `.env` 用 `SUBWEAVE_REFRESH_INTERVAL_SECONDS`、`SUBWEAVE_BACKUP_INTERVAL_SECONDS` 调整，0 表示关闭对应任务。
+管理入口建议再限制访问来源。反代不要缓存管理响应、记录完整订阅路径或 Authorization，也不要改写 ETag。
+
+### 定时任务
+
+在「任务与备份 → 设置周期」分别调整订阅刷新和备份。首次使用跟随部署，默认每小时刷新、每天备份。部署时可通过 `SUBWEAVE_REFRESH_INTERVAL_SECONDS`、`SUBWEAVE_BACKUP_INTERVAL_SECONDS` 指定 60–604800 秒或 0（仅手动）。若已有外部调度，可选「仅手动」避免重复执行。
+
+面板设置保存在数据卷的 SQLite 中，优先于环境变量，重启和完整备份恢复后仍有效。选择「跟随部署」可恢复使用环境变量。恢复副本时注意避免两台实例同时执行任务。
+
+改周期不会立即执行。正常调度在启动或任务结束后计时，带有最多 10% 的随机延迟，失败时会退避重试。手动执行也会重排下次时间。页面的执行记录只覆盖本次进程运行期间。刷新只使用已确认开启自动更新的发布快照，可能更新线上内容，不会发布未确认的草稿。
 
 ## 备份与升级
 
