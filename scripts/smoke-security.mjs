@@ -276,6 +276,45 @@ try {
     401,
   );
   await page.getByRole('button', { name: '菜单', exact: true }).click();
+  await page.getByRole('link', { name: '任务与备份', exact: true }).click();
+  const tasks = page.locator('.task-summary');
+  await tasks.getByText('仅手动').first().waitFor();
+  await page.getByRole('button', { name: '手动刷新订阅' }).click();
+  await tasks.getByText(/上次手动执行成功/u).waitFor();
+  assert.equal(await tasks.getByText('仅手动').count(), 2);
+  const edit = page.getByRole('button', { name: '设置周期' });
+  await edit.click();
+  const refresh = page.getByLabel('订阅刷新周期', { exact: true });
+  const backup = page.getByLabel('备份周期', { exact: true });
+  await refresh.selectOption('3600');
+  await backup.selectOption('custom');
+  await page.getByLabel('备份间隔（秒）').fill('86400');
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({
+    path: join(shots, 'tasks-settings-mobile.png'),
+    fullPage: true,
+  });
+  await page.getByRole('button', { name: '保存周期' }).click();
+  await tasks.getByText('每小时', { exact: true }).waitFor();
+  await tasks.getByText('每天', { exact: true }).waitFor();
+  assert.equal(await tasks.getByText(/下次定时执行/u).count(), 2);
+  assert.equal(await page.locator('#dirty').isVisible(), false);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({
+    path: join(shots, 'tasks-desktop.png'),
+    fullPage: true,
+  });
+  await edit.click();
+  await refresh.selectOption('default');
+  await backup.selectOption('default');
+  await page.getByRole('button', { name: '保存周期' }).click();
+  await tasks.getByText('仅手动').first().waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
   await page
     .getByRole('navigation')
     .getByRole('link', { name: '高级配置', exact: true })

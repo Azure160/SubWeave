@@ -48,7 +48,7 @@ import {
   COMPOSER_LAYOUT_CSS,
   COMPOSER_JS,
 } from './composer-ui.js';
-import { createTask, taskInterval } from './tasks.js';
+import { createTask, parseSchedule, taskInterval } from './tasks.js';
 import { backupInstallation, backupList, backupPath } from './backups.js';
 import { FORMS_JS } from './forms.js';
 import { WORKSPACE_JS, WORKSPACE_CSS } from './workspace-ui.js';
@@ -378,37 +378,37 @@ export function createControlServer(options: ControlServerOptions): Server {
   };
   const refreshResults: { profileId: string; ok: boolean; codes: string[] }[] =
     [];
-  const refresh = createTask(
-    options.refreshIntervalSeconds ??
+  const defaults = {
+    refresh:
+      options.refreshIntervalSeconds ??
       taskInterval(process.env.SUBWEAVE_REFRESH_INTERVAL_SECONDS),
-    () =>
-      withProjectLock(async () => {
-        refreshResults.length = 0;
-        refreshResults.push(
-          ...(await refreshApprovedProjects(
-            projectPath,
-            options.dataDirectory,
-          )),
-        );
-        const ok = refreshResults.every((result) => result.ok);
-        await audit('refresh', ok ? 'success' : 'failed');
-        return ok;
-      }),
-  );
-  const backup = createTask(
-    options.backupIntervalSeconds ??
+    backup:
+      options.backupIntervalSeconds ??
       taskInterval(process.env.SUBWEAVE_BACKUP_INTERVAL_SECONDS, 86400),
-    () =>
-      withProjectLock(async () => {
-        await backupInstallation(
-          dirname(projectPath),
-          options.dataDirectory,
-          7,
-          options.adminToken,
-        );
-        await audit('backup', 'success');
-        return true;
-      }),
+  };
+  let schedule = access.taskSchedule();
+  const refresh = createTask(schedule.refresh ?? defaults.refresh, () =>
+    withProjectLock(async () => {
+      refreshResults.length = 0;
+      refreshResults.push(
+        ...(await refreshApprovedProjects(projectPath, options.dataDirectory)),
+      );
+      const ok = refreshResults.every((result) => result.ok);
+      await audit('refresh', ok ? 'success' : 'failed');
+      return ok;
+    }),
+  );
+  const backup = createTask(schedule.backup ?? defaults.backup, () =>
+    withProjectLock(async () => {
+      await backupInstallation(
+        dirname(projectPath),
+        options.dataDirectory,
+        7,
+        options.adminToken,
+      );
+      await audit('backup', 'success');
+      return true;
+    }),
   );
   const pendingRequests = new Set<Promise<void>>();
   const server = createServer((request, response) => {
@@ -655,8 +655,46 @@ export function createControlServer(options: ControlServerOptions): Server {
         json(response, 200, projectJsonSchema());
         return;
       }
+      if (request.method === 'PUT' && url.pathname === '/api/tasks/schedule') {
+        if (!principal.scopes.includes('publish')) {
+          json(response, 403, { error: '设置定时任务还需要发布权限' });
+          return;
+        }
+        const body: unknown = JSON.parse(await readBody(request, 4096));
+        let next;
+        try {
+          next = parseSchedule(body);
+          if (body && typeof body === 'object' && 'expected' in body) {
+            const expected = parseSchedule(body.expected);
+            if (
+              expected.refresh !== schedule.refresh ||
+              expected.backup !== schedule.backup
+            ) {
+              json(response, 409, {
+                error: '周期已在其他窗口修改，请刷新后重试。',
+              });
+              return;
+            }
+          }
+        } catch {
+          throw new UserActionError(
+            '请同时指定刷新和备份间隔。使用 60–604800 的整数秒、0 关闭或 null 跟随部署。',
+          );
+        }
+        access.saveTaskSchedule(next);
+        schedule = next;
+        refresh.setIntervalSeconds(next.refresh ?? defaults.refresh);
+        backup.setIntervalSeconds(next.backup ?? defaults.backup);
+        await audit('tasks.schedule', 'success', {
+          actorKeyId: principal.keyId,
+        });
+        json(response, 200, { ok: true });
+        return;
+      }
       if (request.method === 'GET' && url.pathname === '/api/tasks') {
         json(response, 200, {
+          defaults,
+          schedule,
           refresh: refresh.status(),
           backup: backup.status(),
           profiles: refreshResults,

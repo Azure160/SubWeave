@@ -2981,16 +2981,101 @@ async function securityPage() {
   );
   await drawKeys();
 }
+function taskPeriod(seconds) {
+  if (seconds === 0) return '仅手动';
+  for (const [unit, name] of [
+    [86400, '天'],
+    [3600, '小时'],
+    [60, '分钟'],
+    [1, '秒'],
+  ]) {
+    if (seconds % unit === 0)
+      return '每' + (seconds === unit ? '' : ' ' + seconds / unit + ' ') + name;
+  }
+}
+function scheduleForm(panel, data) {
+  const fields = [];
+  function period(key, label) {
+    const current = data.schedule[key];
+    const presets = [0, 900, 1800, 3600, 10800, 21600, 43200, 86400, 604800];
+    const choice = select(
+      label,
+      [
+        ['default', '跟随部署（' + taskPeriod(data.defaults[key]) + '）'],
+        ...presets.map((seconds) => [String(seconds), taskPeriod(seconds)]),
+        ['custom', '自定义间隔'],
+      ],
+      current === null
+        ? 'default'
+        : presets.includes(current)
+          ? String(current)
+          : 'custom',
+    );
+    const custom = field(
+      key === 'refresh' ? '刷新间隔（秒）' : '备份间隔（秒）',
+      '',
+      'number',
+    );
+    Object.assign(custom.control, { min: '60', max: '604800', step: '1' });
+    const toggle = () => {
+      custom.wrap.hidden = choice.control.value !== 'custom';
+      custom.control.required = !custom.wrap.hidden;
+      if (custom.wrap.hidden) custom.control.value = '';
+      else if (!custom.control.value)
+        custom.control.value =
+          current || data.defaults[key] || (key === 'refresh' ? 3600 : 86400);
+    };
+    choice.control.addEventListener('change', toggle);
+    toggle();
+    fields.push(choice, custom);
+    return () =>
+      choice.control.value === 'default'
+        ? null
+        : Number(
+            choice.control.value === 'custom'
+              ? custom.control.value
+              : choice.control.value,
+          );
+  }
+  const refresh = period('refresh', '订阅刷新周期');
+  const backup = period('backup', '备份周期');
+  fields.push(
+    el(
+      'small',
+      '自定义范围为 60–604800 秒。保存后按新周期安排下次执行，正在运行的任务会继续完成。',
+      'hint',
+    ),
+  );
+  form(panel, fields, '保存周期', async () => {
+    await api('/api/tasks/schedule', {
+      method: 'PUT',
+      body: JSON.stringify({
+        refresh: refresh(),
+        backup: backup(),
+        expected: data.schedule,
+      }),
+    });
+    operationsPage();
+    markPending(false);
+    notify('定时任务设置已保存。');
+  }).classList.add('task-settings');
+}
 function operationsPage() {
   const host = q('#operations-view');
   host.replaceChildren();
   const tasks = article(
     host,
-    '运行状态',
-    '下载使用已发布内容，不会等待来源现场抓取。自动刷新只使用已确认方案，不发布当前编辑。',
+    '定时任务',
+    '刷新只处理已批准自动更新的订阅，不会发布草稿。关闭定时后仍可手动执行。',
   );
-  tasks.append(
-    button('刷新已批准自动更新的订阅', async () => {
+  const actions = el('div', undefined, 'mini-actions');
+  const checkSchedule = () => {
+    if (dirtyForms.has(tasks.querySelector('.task-settings')))
+      throw new Error('请先保存或取消周期设置。');
+  };
+  actions.append(
+    button('手动刷新订阅', async () => {
+      checkSchedule();
       await api('/api/tasks/refresh', { method: 'POST' });
       await statuses();
       operationsPage();
@@ -2998,14 +3083,13 @@ function operationsPage() {
     }),
   );
   const summary = el('div', undefined, 'task-summary');
-  tasks.prepend(summary);
-  tasks.querySelector('h2').after(summary);
+  tasks.append(summary, actions);
   api('/api/tasks')
     .then(({ data }) => {
       if (!summary.isConnected) return;
       for (const [key, label] of [
-        ['refresh', '订阅刷新'],
-        ['backup', '自动备份'],
+        ['refresh', '定时订阅刷新'],
+        ['backup', '定时备份'],
       ]) {
         const task = data[key],
           card = el('div');
@@ -3013,35 +3097,45 @@ function operationsPage() {
           el('strong', label),
           el(
             'b',
-            task.running
-              ? '执行中'
-              : !task.enabled
-                ? '未启用'
-                : task.outcome === 'failed'
-                  ? '上次失败'
-                  : task.outcome === 'success'
-                    ? '上次成功'
-                    : '等待首次运行',
+            taskPeriod(task.intervalSeconds),
+            task.enabled ? '' : 'manual-only',
           ),
         );
-        if (task.lastFinishedAt)
+        const trigger = task.lastTrigger === 'scheduled' ? '定时' : '手动';
+        if (task.running) card.append(el('small', trigger + '执行中…'));
+        else if (task.lastFinishedAt)
           card.append(
             el(
               'small',
-              '上次执行 ' + new Date(task.lastFinishedAt).toLocaleString(),
+              '上次' +
+                trigger +
+                '执行' +
+                (task.outcome === 'success' ? '成功' : '失败') +
+                ' · ' +
+                new Date(task.lastFinishedAt).toLocaleString(),
+              task.outcome === 'failed' ? 'task-error' : '',
             ),
           );
         if (task.nextRunAt)
           card.append(
             el(
               'small',
-              '下次执行 ' + new Date(task.nextRunAt).toLocaleString(),
+              '下次定时执行 · ' + new Date(task.nextRunAt).toLocaleString(),
             ),
           );
         summary.append(card);
       }
-      panelAction(tasks, '查看任务记录', (panel) =>
-        panel.append(el('pre', JSON.stringify(data, null, 2))),
+      panelAction(
+        tasks,
+        '设置周期',
+        (panel) => scheduleForm(panel, data),
+        actions,
+      );
+      panelAction(
+        tasks,
+        '查看任务记录',
+        (panel) => panel.append(el('pre', JSON.stringify(data, null, 2))),
+        actions,
       );
     })
     .catch(() => {
@@ -3064,6 +3158,7 @@ function operationsPage() {
   );
   backups.append(
     button('创建加密备份', async () => {
+      checkSchedule();
       await api('/api/backups', { method: 'POST' });
       operationsPage();
       notify('已创建加密备份。');

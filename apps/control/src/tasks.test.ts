@@ -4,6 +4,49 @@ import { createTask, taskInterval } from './tasks.js';
 
 afterEach(() => vi.useRealTimers());
 
+it('reschedules once, preserves manual status and stops during a scheduled run', async () => {
+  vi.useFakeTimers();
+  let finish: (ok: boolean) => void = () => undefined;
+  const operation = vi.fn(
+    () =>
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const task = createTask(0, operation, () => 0);
+  task.start();
+  const first = task.run();
+  await Promise.resolve();
+  task.setIntervalSeconds(60);
+  expect(task.status()).toMatchObject({
+    lastTrigger: 'manual',
+    running: true,
+    nextRunAt: null,
+  });
+  finish(true);
+  await first;
+  await vi.advanceTimersByTimeAsync(30000);
+  task.setIntervalSeconds(120);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(operation).toHaveBeenCalledTimes(1);
+  task.setIntervalSeconds(120);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(operation).toHaveBeenCalledTimes(2);
+  const joined = task.run();
+  expect(task.status().lastTrigger).toBe('scheduled');
+  task.setIntervalSeconds(0);
+  finish(false);
+  await joined;
+  expect(task.status()).toMatchObject({
+    enabled: false,
+    nextRunAt: null,
+    outcome: 'failed',
+  });
+  await vi.advanceTimersByTimeAsync(3600000);
+  expect(operation).toHaveBeenCalledTimes(2);
+  await task.stop();
+});
+
 it('validates intervals and allows disabled scheduling', () => {
   expect(taskInterval(undefined)).toBe(3600);
   expect(taskInterval('0')).toBe(0);

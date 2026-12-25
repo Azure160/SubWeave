@@ -161,6 +161,13 @@ export const API_CATALOG = {
       description: '后台任务状态',
     },
     {
+      method: 'PUT',
+      path: '/api/tasks/schedule',
+      scope: 'security',
+      description:
+        '同时需要 publish 权限。设置 refresh、backup 两个周期，各为 60–604800 整数秒、0 关闭或 null 跟随部署。不会立即执行。',
+    },
+    {
       method: 'POST',
       path: '/api/tasks/refresh',
       scope: 'publish',

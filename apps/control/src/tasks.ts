@@ -2,6 +2,7 @@
 export interface TaskStatus {
   enabled: boolean;
   running: boolean;
+  lastTrigger: 'manual' | 'scheduled' | null;
   intervalSeconds: number;
   consecutiveFailures: number;
   lastStartedAt: string | null;
@@ -23,6 +24,28 @@ export function taskInterval(
   return seconds;
 }
 
+export interface TaskSchedule {
+  refresh: number | null;
+  backup: number | null;
+}
+
+export function parseSchedule(value: unknown): TaskSchedule {
+  const interval = (seconds: unknown) => {
+    if (seconds === null) return null;
+    if (typeof seconds !== 'number' || !Number.isInteger(seconds))
+      throw new Error('任务间隔必须为整数秒');
+    return taskInterval(String(seconds));
+  };
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('refresh' in value) ||
+    !('backup' in value)
+  )
+    throw new Error('请同时指定刷新和备份周期');
+  return { refresh: interval(value.refresh), backup: interval(value.backup) };
+}
+
 export function createTask(
   intervalSeconds: number,
   operation: () => Promise<boolean>,
@@ -32,6 +55,7 @@ export function createTask(
     enabled: intervalSeconds > 0,
     intervalSeconds,
     running: false,
+    lastTrigger: null,
     consecutiveFailures: 0,
     lastStartedAt: null,
     lastFinishedAt: null,
@@ -48,22 +72,25 @@ export function createTask(
     if (!started || stopped || !state.enabled) return;
     const delay = state.consecutiveFailures
       ? Math.min(
-          intervalSeconds,
+          state.intervalSeconds,
           60 * 2 ** Math.min(state.consecutiveFailures - 1, 12),
         )
-      : intervalSeconds;
+      : state.intervalSeconds;
     const milliseconds = Math.ceil(delay * 1000 * (1 + random() * 0.1));
     state.nextRunAt = new Date(Date.now() + milliseconds).toISOString();
     timer = setTimeout(() => {
-      void run();
+      void run('scheduled');
     }, milliseconds);
     timer.unref();
   };
-  const run = (): Promise<TaskStatus> => {
+  const run = (
+    trigger: 'manual' | 'scheduled' = 'manual',
+  ): Promise<TaskStatus> => {
     if (flight) return flight;
     if (stopped) return Promise.resolve(status());
     clearTimeout(timer);
     state.running = true;
+    state.lastTrigger = trigger;
     state.nextRunAt = null;
     state.lastStartedAt = new Date().toISOString();
     flight = (async () => {
@@ -91,6 +118,14 @@ export function createTask(
   return {
     status,
     run,
+    setIntervalSeconds(seconds: number) {
+      if (stopped || state.intervalSeconds === seconds) return;
+      clearTimeout(timer);
+      state.nextRunAt = null;
+      state.intervalSeconds = seconds;
+      state.enabled = seconds > 0;
+      if (!flight) schedule();
+    },
     start() {
       if (started || stopped) return;
       started = true;
