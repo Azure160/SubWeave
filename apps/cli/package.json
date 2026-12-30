@@ -40,6 +40,6 @@
     "@subweave/storage-local": "workspace:*",
     "@subweave/target": "workspace:*",
     "@subweave/target-mihomo": "workspace:*",
-    "yaml": "2.9.0"
+    "yaml": "2.9.1"
   }
 }
